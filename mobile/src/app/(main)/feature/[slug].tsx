@@ -58,6 +58,9 @@ export default function FeatureScreen() {
   if (isAllowed && slug === 'my-medical-records') {
     return <Redirect href="/records" />;
   }
+  if (isAllowed && slug === 'patients') {
+    return <Redirect href="/patients" />;
+  }
   if (isAllowed && slug === 'templates') {
     return <TemplateCatalogScreen />;
   }

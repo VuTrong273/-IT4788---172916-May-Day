@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { router, usePathname, type Href } from 'expo-router';
 import {
   ActivityIndicator,
@@ -29,6 +29,9 @@ import {
   type WorkspaceNavigationItem,
 } from '@/features/navigation/workspace-navigation';
 import { refreshSessionAccess } from '@/features/auth/access-api';
+import { redirectIfSessionExpired } from '@/features/auth/expired-session';
+import { publishAccess } from '@/features/auth/access-events';
+import { subscribeOfflineCache } from '@/features/offline/status';
 
 type Props = {
   session: Session;
@@ -47,6 +50,8 @@ export function WorkspaceShell({ session, role, children }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [jumpQuery, setJumpQuery] = useState('');
   const [signingOut, setSigningOut] = useState(false);
+  const [showingCachedData, setShowingCachedData] = useState(false);
+  useEffect(() => subscribeOfflineCache(setShowingCachedData), []);
   const items = useMemo(() => getWorkspaceNavigation(role, session), [role, session]);
   const mobileNavigation = useMemo(() => splitMobileNavigation(items), [items]);
   const wide = width >= DESKTOP_BREAKPOINT;
@@ -79,6 +84,19 @@ export function WorkspaceShell({ session, role, children }: Props) {
     } catch {
       Alert.alert('Không thể đăng xuất', 'Không thể xóa phiên đăng nhập trên thiết bị. Vui lòng thử lại.');
       setSigningOut(false);
+    }
+  }
+
+  async function retryAccess() {
+    try {
+      await refreshSessionAccess(session);
+    } catch (error) {
+      if (await redirectIfSessionExpired(error)) return;
+      publishAccess({
+        ...session,
+        access: undefined,
+        accessError: error instanceof Error ? error.message : 'Không tải được quyền truy cập.',
+      });
     }
   }
 
@@ -164,7 +182,8 @@ export function WorkspaceShell({ session, role, children }: Props) {
             </Pressable>
           </View>
 
-          <View style={styles.page}>{!session.access ? <View><Text accessibilityRole="alert">{session.accessError ?? 'Đang tải quyền truy cập…'}</Text><Pressable accessibilityRole="button" onPress={() => void refreshSessionAccess(session).catch(() => undefined)}><Text>Tải lại quyền truy cập</Text></Pressable></View> : canOpenMobilePage(session, pathname) ? children : <Text accessibilityRole="alert">Bạn chưa được cấp quyền sử dụng chức năng này.</Text>}</View>
+          {showingCachedData ? <Text accessibilityRole="alert" style={styles.offlineBanner}>Đang xem dữ liệu đã lưu trên thiết bị. Cần có mạng để cập nhật.</Text> : null}
+          <View style={styles.page}>{!session.access ? <View><Text accessibilityRole="alert">{session.accessError ?? 'Đang tải quyền truy cập…'}</Text><Pressable accessibilityRole="button" onPress={() => void retryAccess()}><Text>Tải lại quyền truy cập</Text></Pressable></View> : canOpenMobilePage(session, pathname) ? children : <Text accessibilityRole="alert">Bạn chưa được cấp quyền sử dụng chức năng này.</Text>}</View>
           {wide ? (
             <View style={styles.workspaceFooter}>
               <Text style={styles.footerText}>© {new Date().getFullYear()} May Day Healthcare</Text>
@@ -443,6 +462,7 @@ const styles = StyleSheet.create({
   profileRole: { marginTop: 3, color: appColors.muted, fontSize: 11 },
   profileChevron: { marginLeft: 2, color: appColors.muted, fontSize: 15 },
   page: { flex: 1, minHeight: 0 },
+  offlineBanner: { backgroundColor: '#FFF3D6', color: '#684900', paddingHorizontal: 16, paddingVertical: 9, fontSize: 13 },
   workspaceFooter: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: appColors.border, backgroundColor: appColors.surface, paddingHorizontal: 26 },
   footerText: { color: appColors.muted, fontSize: 10 },
   navigationPanel: { flex: 1, minHeight: 0 },

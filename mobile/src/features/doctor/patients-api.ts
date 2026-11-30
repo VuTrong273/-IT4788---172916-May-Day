@@ -4,6 +4,7 @@ import {
   type ApiEnvelope,
 } from '@/api/client';
 import type { Session } from '@/features/auth/session';
+import { cachedRead } from '@/features/offline/cache';
 
 export type PatientGender = 'male' | 'female' | 'other';
 
@@ -14,6 +15,17 @@ export type DoctorPatient = {
   gender?: PatientGender;
   year_of_birth?: number;
   created_at?: string;
+  career?: string | null;
+  ethnic?: string | null;
+  hamlet_address?: string | null;
+  commune_address?: string | null;
+  city_address?: string | null;
+  work_place?: string | null;
+  health_insurance_number?: string | null;
+  health_insurance_validate?: string | null;
+  next_of_kin_name?: string | null;
+  next_of_kin_phone?: string | null;
+  first_visit?: string | null;
 };
 
 export type DoctorPatientSearch = {
@@ -69,6 +81,7 @@ export function validateCreatePatient(input: CreateDoctorPatient): string | null
 
 export const doctorPatientsApi = {
   async search(session: Session, criteria: DoctorPatientSearch): Promise<DoctorPatient[]> {
+    return cachedRead(session, `patients.search.${JSON.stringify(criteria)}`, async () => {
     const response = await apiRequest<ApiEnvelope<DoctorPatient[]>>(
       {
         method: 'get',
@@ -81,6 +94,7 @@ export const doctorPatientsApi = {
       session.token,
     );
     return requireApiCode(response, ['1000'], 'GET /doctor/patients/search').data;
+    });
   },
 
   async create(session: Session, patient: CreateDoctorPatient): Promise<CreatedDoctorPatient> {

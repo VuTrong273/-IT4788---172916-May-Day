@@ -19,10 +19,12 @@ import {
 } from '@expo-google-fonts/be-vietnam-pro';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { subscribeUas7NotificationNavigation } from '@/features/uas7/notification-navigation';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useEffect(() => subscribeUas7NotificationNavigation(), []);
   const colorScheme = useColorScheme();
 
   const [fontsLoaded, fontError] = useFonts({

@@ -174,7 +174,7 @@ export const authApi = {
   async logout(token: string): Promise<void> {
     try {
       const response = await apiRequest<{ code: string; message: string }>(
-        { method: 'post', url: '/auth/logout', data: {} },
+        { method: 'post', url: '/auth/logout', data: {}, timeout: 2000 },
         token,
       );
       requireApiCode(response, ['1000'], 'POST /auth/logout');

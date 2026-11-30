@@ -5,6 +5,7 @@ import {
   type ApiEnvelope,
 } from "@/api/client";
 import type { Session } from "@/features/auth/session";
+import { cachedRead } from '@/features/offline/cache';
 
 export type Uas7Eligibility = {
   eligible: "true" | "false";
@@ -115,7 +116,7 @@ export const uas7Api = {
   },
 
   history(session: Session, patientId: number): Promise<Uas7Score[]> {
-    return request(session, "get", `/uas7-scores/patient/${patientId}`);
+    return cachedRead(session, `uas7.history.${patientId}`, () => request(session, "get", `/uas7-scores/patient/${patientId}`));
   },
 
   week(
@@ -123,12 +124,12 @@ export const uas7Api = {
     patientId: number,
     startDate?: string,
   ): Promise<Uas7Week> {
-    return request(
+    return cachedRead(session, `uas7.week.${patientId}.${startDate ?? 'current'}`, () => request(
       session,
       "get",
       `/uas7-scores/week/${patientId}`,
       undefined,
       startDate ? { start_date: startDate } : undefined,
-    );
+    ));
   },
 };

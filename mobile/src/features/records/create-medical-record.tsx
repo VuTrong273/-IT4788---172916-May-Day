@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,13 +20,20 @@ import {
   type ClassificationQuestion,
 } from '@/features/doctor/medical-records-api';
 import { getDemoRole } from '@/features/navigation/feature-routes';
+import { doctorPatientsApi, type DoctorPatient } from '@/features/doctor/patients-api';
 import { typography } from '@/constants/typography';
 
 export function CreateMedicalRecord({ session }: { session: Session }) {
   const isDoctor = getDemoRole(session.user) === 'doctor';
   const [questions, setQuestions] = useState<ClassificationQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [patientId, setPatientId] = useState('');
+  const [patientQuery, setPatientQuery] = useState('');
+  const [patientResults, setPatientResults] = useState<DoctorPatient[]>([]);
+  const [selectedPatient, setSelectedPatient] = useState<DoctorPatient | null>(null);
+  const [searchingPatient, setSearchingPatient] = useState(false);
+  const [patientSearchCompleted, setPatientSearchCompleted] = useState(false);
+  const [patientSearchError, setPatientSearchError] = useState<string | null>(null);
+  const patientSearchSequence = useRef(0);
   const [template, setTemplate] = useState<{ template_id: string; template_name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [classifying, setClassifying] = useState(false);
@@ -60,6 +68,35 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
     setError(null);
   }
 
+  const searchPatients = useCallback(async (query: string) => {
+    if (!query) return;
+    const sequence = ++patientSearchSequence.current;
+    setSearchingPatient(true);
+    setPatientSearchCompleted(false);
+    setPatientSearchError(null);
+    setPatientResults([]);
+    try {
+      const results = await doctorPatientsApi.search(session, /\d/.test(query) && !/\D/.test(query)
+        ? { phone: query }
+        : { full_name: query });
+      if (sequence === patientSearchSequence.current) {
+        setPatientResults(results);
+        setPatientSearchCompleted(true);
+      }
+    } catch (caught) {
+      if (sequence === patientSearchSequence.current) setPatientSearchError(caught instanceof Error ? caught.message : 'Không tìm được bệnh nhân.');
+    } finally {
+      if (sequence === patientSearchSequence.current) setSearchingPatient(false);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    const query = patientQuery.trim();
+    if (!isDoctor || selectedPatient || query.length < 2) return;
+    const timer = setTimeout(() => { void searchPatients(query); }, 300);
+    return () => clearTimeout(timer);
+  }, [patientQuery, selectedPatient, isDoctor, searchPatients]);
+
   async function classify() {
     if (classifying) return;
     const missing = questions.find((question) => !answers[question.question_id]);
@@ -92,10 +129,9 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
 
   async function createRecord() {
     if (!template || creating) return;
-    const patientValue = patientId.trim();
-    const parsedPatientId = patientValue ? Number(patientValue) : undefined;
-    if (isDoctor && (!parsedPatientId || !Number.isSafeInteger(parsedPatientId) || parsedPatientId < 1)) {
-      setError('Bác sĩ cần nhập mã bệnh nhân hợp lệ.');
+    const parsedPatientId = selectedPatient?.user_id;
+    if (isDoctor && !parsedPatientId) {
+      setError('Vui lòng chọn bệnh nhân trước khi tạo bệnh án.');
       return;
     }
 
@@ -136,16 +172,25 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
 
         {isDoctor ? (
           <View style={styles.field}>
-            <Text style={styles.label}>Mã bệnh nhân *</Text>
+            <Text style={styles.label}>Bệnh nhân *</Text>
             <TextInput
-              accessibilityLabel="Mã bệnh nhân"
-              keyboardType="number-pad"
-              onChangeText={(value) => { setPatientId(value); setTemplate(null); }}
-              placeholder="Nhập mã bệnh nhân"
+              accessibilityLabel="Tìm bệnh nhân"
+              onChangeText={(value) => { patientSearchSequence.current += 1; setSearchingPatient(false); setPatientSearchCompleted(false); setPatientQuery(value); setSelectedPatient(null); setPatientResults([]); setPatientSearchError(null); }}
+              onSubmitEditing={() => { if (!selectedPatient) void searchPatients(patientQuery.trim()); }}
+              placeholder="Tìm theo tên hoặc số điện thoại"
+              returnKeyType="search"
               style={styles.input}
-              value={patientId}
+              value={selectedPatient ? selectedPatient.full_name : patientQuery}
             />
-            <Text style={styles.hint}>Theo API, bác sĩ phải chỉ định bệnh nhân khi tạo bệnh án.</Text>
+            {searchingPatient ? <ActivityIndicator color={appColors.primary} /> : null}
+            {patientSearchError ? <Text accessibilityRole="alert" style={styles.errorText}>{patientSearchError}</Text> : null}
+            {patientSearchCompleted && patientResults.length === 0 && !selectedPatient ? <Text style={styles.hint}>Không tìm thấy bệnh nhân phù hợp.</Text> : null}
+            {patientResults.map((patient) => (
+              <Pressable key={patient.user_id} accessibilityRole="radio" accessibilityState={{ selected: selectedPatient?.user_id === patient.user_id }} onPress={() => { Keyboard.dismiss(); patientSearchSequence.current += 1; setSelectedPatient(patient); setPatientQuery(patient.full_name); setPatientResults([]); setPatientSearchCompleted(false); }} style={[styles.patientOption, selectedPatient?.user_id === patient.user_id && styles.optionSelected]}>
+                <Text style={styles.patientName}>{patient.full_name}</Text>
+                <Text style={styles.hint}>{patient.phone} · Mã {patient.user_id}</Text>
+              </Pressable>
+            ))}
           </View>
         ) : null}
 
@@ -225,6 +270,8 @@ const styles = StyleSheet.create({
   field: { marginTop: 22, gap: 8 },
   label: { color: appColors.ink, fontSize: 15, fontWeight: '700', lineHeight: 22, fontFamily: typography.medium },
   input: { minHeight: 50, borderWidth: 1, borderColor: appColors.border, borderRadius: 13, backgroundColor: appColors.surface, color: appColors.ink, paddingHorizontal: 14, fontSize: 16 },
+  patientOption: { borderWidth: 1, borderColor: appColors.border, borderRadius: 12, backgroundColor: appColors.surface, padding: 12 },
+  patientName: { color: appColors.ink, fontSize: 15, fontWeight: '700' },
   hint: { marginTop: 5, color: appColors.muted, fontSize: 13, lineHeight: 19, fontFamily: typography.medium },
   question: { marginTop: 22, gap: 9, padding: 18, borderRadius: 16, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
   option: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 11, borderWidth: 1, borderColor: appColors.border },

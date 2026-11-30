@@ -2,6 +2,7 @@ import { apiRequest, requireApiCode, type ApiEnvelope } from "@/api/client";
 import type { Session } from "./session.shared";
 import type { AccessSnapshot } from "./permissions";
 import { publishAccess } from "./access-events";
+import { saveSession } from './session';
 
 const pending = new Map<string, Promise<AccessSnapshot>>();
 export async function refreshSessionAccess(session: Session): Promise<Session> {
@@ -32,5 +33,6 @@ export async function refreshSessionAccess(session: Session): Promise<Session> {
     },
   };
   publishAccess(updated);
+  await saveSession(updated).catch(() => undefined);
   return updated;
 }

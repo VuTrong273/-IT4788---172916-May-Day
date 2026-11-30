@@ -118,7 +118,7 @@ function patientGenderLabel(gender?: PatientGender) {
   return "Chưa có thông tin giới tính";
 }
 
-function PatientResult({ patient }: { patient: DoctorPatient }) {
+function PatientResult({ patient, onOpen }: { patient: DoctorPatient; onOpen: () => void }) {
   return (
     <View style={styles.resultCard}>
       <Text style={styles.resultName}>{patient.full_name}</Text>
@@ -137,6 +137,37 @@ function PatientResult({ patient }: { patient: DoctorPatient }) {
         </Text>
       ) : null}
       <Text style={styles.patientId}>Mã bệnh nhân: {patient.user_id}</Text>
+      <ActionButton label="Xem chi tiết" onPress={onOpen} secondary />
+    </View>
+  );
+}
+
+function PatientDetail({ patient, onBack }: { patient: DoctorPatient; onBack: () => void }) {
+  const address = [patient.hamlet_address, patient.commune_address, patient.city_address].filter(Boolean).join(', ');
+  const fields = [
+    ['Số điện thoại', patient.phone],
+    ['Giới tính', patientGenderLabel(patient.gender)],
+    ['Năm sinh', patient.year_of_birth],
+    ['Địa chỉ', address],
+    ['Nghề nghiệp', patient.career],
+    ['Dân tộc', patient.ethnic],
+    ['Nơi làm việc', patient.work_place],
+    ['Số thẻ BHYT', patient.health_insurance_number],
+    ['Hạn thẻ BHYT', patient.health_insurance_validate],
+    ['Người thân liên hệ', patient.next_of_kin_name],
+    ['Số điện thoại người thân', patient.next_of_kin_phone],
+  ] as const;
+  return (
+    <View style={styles.panel}>
+      <ActionButton label="← Quay lại kết quả" onPress={onBack} secondary />
+      <Text style={styles.detailName}>{patient.full_name}</Text>
+      <Text style={styles.patientId}>Mã bệnh nhân: {patient.user_id}</Text>
+      {fields.filter(([, value]) => value !== null && value !== undefined && value !== '').map(([label, value]) => (
+        <View key={label} style={styles.detailRow}>
+          <Text style={styles.detailLabel}>{label}</Text>
+          <Text style={styles.detailValue}>{value}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -166,6 +197,7 @@ export function PatientWorkspace() {
     useState<DoctorPatientSearchDisplay | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [selectedPatient, setSelectedPatient] = useState<DoctorPatient | null>(null);
   const searchSequence = useRef(0);
   const [draft, setDraft] = useState<PatientDraft>(EMPTY_DRAFT);
   const [createLoading, setCreateLoading] = useState(false);
@@ -334,7 +366,9 @@ export function PatientWorkspace() {
           </PermissionGate>
         </View>
 
-        {activeSection === "search" ||
+        {selectedPatient && activeSection === "search" ? (
+          <PatientDetail patient={selectedPatient} onBack={() => setSelectedPatient(null)} />
+        ) : activeSection === "search" ||
         !canAccess(session, "POST", "/doctor/patients") ? (
           <>
             <View style={styles.panel}>
@@ -411,7 +445,7 @@ export function PatientWorkspace() {
                   Kết quả ({searchResults.length})
                 </Text>
                 {searchResults.map((patient) => (
-                  <PatientResult key={patient.user_id} patient={patient} />
+                  <PatientResult key={patient.user_id} patient={patient} onOpen={() => setSelectedPatient(patient)} />
                 ))}
               </View>
             ) : null}
@@ -789,6 +823,10 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
   },
   resultName: { color: appColors.ink, fontSize: 16, fontWeight: "800" },
+  detailName: { marginTop: 20, color: appColors.ink, fontSize: 22, fontWeight: '800' },
+  detailRow: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: appColors.border },
+  detailLabel: { color: appColors.muted, fontSize: 12, fontWeight: '700' },
+  detailValue: { marginTop: 4, color: appColors.ink, fontSize: 15 },
   resultDetail: {
     marginTop: 6,
     color: appColors.muted,

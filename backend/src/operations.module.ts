@@ -9,6 +9,8 @@ import { TemplatesController } from './templates/templates.controller.js';
 import { TemplatesService } from './templates/templates.service.js';
 import { ClinicalController } from './clinical/clinical.controller.js';
 import { ClinicalService } from './clinical/clinical.service.js';
+import { PushController } from './push/push.controller.js';
+import { PushService } from './push/push.service.js';
 
 @Module({
   controllers: [
@@ -17,6 +19,7 @@ import { ClinicalService } from './clinical/clinical.service.js';
     UsersController,
     TemplatesController,
     ClinicalController,
+    PushController,
   ],
   providers: [
     DatabaseService,
@@ -24,6 +27,7 @@ import { ClinicalService } from './clinical/clinical.service.js';
     UsersService,
     TemplatesService,
     ClinicalService,
+    PushService,
   ],
 })
 export class OperationsModule {}

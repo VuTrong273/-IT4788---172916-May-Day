@@ -3,6 +3,8 @@ import { router, useFocusEffect } from "expo-router";
 
 import { getSession, type Session } from "./session";
 import { refreshSessionAccess } from "./access-api";
+import { redirectIfSessionExpired } from "./expired-session";
+import { ApiRequestError } from '@/api/client';
 import {
   subscribeAccess,
   subscribeAccessInvalidation,
@@ -34,6 +36,11 @@ export function useAuthenticatedSession(): Session | null {
             try {
               return await refreshSessionAccess(saved);
             } catch (reason) {
+              if (await redirectIfSessionExpired(reason)) return undefined;
+              if (saved.access && reason instanceof ApiRequestError && ['network', 'timeout'].includes(reason.kind)) {
+                publishAccess(saved);
+                return saved;
+              }
               const failed = {
                 ...saved,
                 access: undefined,
@@ -49,7 +56,7 @@ export function useAuthenticatedSession(): Session | null {
           .then((saved) => {
             if (!active) return;
             if (saved) setSession(saved);
-            else router.dismissTo("/");
+            else if (saved === null) router.dismissTo("/");
           })
           .catch(() => {
             if (active) router.dismissTo("/");

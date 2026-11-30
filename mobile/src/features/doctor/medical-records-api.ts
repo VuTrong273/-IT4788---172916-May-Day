@@ -5,6 +5,7 @@ import {
   type ApiEnvelope,
 } from '@/api/client';
 import type { Session } from '@/features/auth/session';
+import { cachedRead } from '@/features/offline/cache';
 
 export type MedicalRecordStatus = 'pending' | 'in_progress' | 'completed';
 
@@ -201,6 +202,7 @@ export const medicalRecordsApi = {
       patient_id?: number;
     } = {},
   ): Promise<ListResponse> {
+    return cachedRead(session, `records.list.${JSON.stringify(filters)}`, async () => {
     try {
       const response = await apiRequest<ListResponse>(
         {
@@ -219,16 +221,17 @@ export const medicalRecordsApi = {
     } catch (error) {
       throw messageFor(error);
     }
+    });
   },
 
   get: (session: Session, id: number) =>
-    request<MedicalRecord>(session, `/medical_records/${id}`),
+    cachedRead(session, `records.${id}`, () => request<MedicalRecord>(session, `/medical_records/${id}`)),
 
   summary: (session: Session, id: number) =>
     request<MedicalRecordSummary>(session, `/medical_records/${id}/summary`),
 
   history: (session: Session, patientId: number) =>
-    request<PatientHistoryItem[]>(session, `/medical_records/patients/${patientId}/history`),
+    cachedRead(session, `records.history.${patientId}`, () => request<PatientHistoryItem[]>(session, `/medical_records/patients/${patientId}/history`)),
 
   accept: (session: Session, id: number) =>
     request<Pick<MedicalRecord, 'medical_record_id' | 'assigned_doctor_id' | 'status'>>(

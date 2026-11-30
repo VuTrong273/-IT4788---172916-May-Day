@@ -323,13 +323,7 @@ export function TemplateCatalogScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.eyebrow}>MAY DAY / MẪU PHIẾU</Text>
-        <Text style={styles.title}>Danh mục mẫu phiếu</Text>
-        <Text style={styles.subtitle}>
-          {isAdmin
-            ? 'Tra cứu và quản lý các mẫu phiếu được máy chủ trả về.'
-            : 'Tra cứu mẫu phiếu và cấu trúc câu hỏi được cấp quyền.'}
-        </Text>
+        <Text style={styles.title}>Mẫu phiếu</Text>
 
         {notice ? <Text style={styles.success}>{notice}</Text> : null}
         {error ? (
@@ -509,7 +503,7 @@ export function TemplateCatalogScreen() {
         ) : (
           <View style={styles.panel}>
             <View style={styles.listHeader}>
-              <Text style={styles.sectionTitle}>Mẫu phiếu</Text>
+              <Text style={styles.listCount}>{total} mẫu phiếu</Text>
               {isAdmin ? <PermissionGate permission={['POST','/templates']}><ActionButton label="＋ Tạo mẫu mới" onPress={openCreateForm} /></PermissionGate> : null}
             </View>
             <View accessibilityLabel="Lọc trạng thái mẫu phiếu" style={styles.filterRow}>
@@ -521,8 +515,7 @@ export function TemplateCatalogScreen() {
             {loading ? <ActivityIndicator accessibilityLabel="Đang tải danh sách mẫu phiếu" color={appColors.primary} style={styles.loading} /> : null}
             {!loading && !error && templates.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Text style={styles.sectionHeading}>Chưa có mẫu phiếu để hiển thị</Text>
-                <Text style={styles.bodyText}>Danh sách trống theo phản hồi hiện tại của máy chủ.</Text>
+                <Text style={styles.sectionHeading}>Chưa có mẫu phiếu</Text>
               </View>
             ) : null}
             {templates.map((template) => (
@@ -534,7 +527,6 @@ export function TemplateCatalogScreen() {
                 <View style={styles.templateCopy}>
                   <Text style={styles.templateName}>{template.name}</Text>
                   <Text style={styles.code}>{template.code_template}</Text>
-                  {template.description ? <Text numberOfLines={2} style={styles.bodyText}>{template.description}</Text> : null}
                 </View>
                 <View style={styles.templateAside}>
                   <Text style={[
@@ -546,7 +538,7 @@ export function TemplateCatalogScreen() {
                       ? 'Không hoạt động'
                       : template.is_active === '1' ? 'Hoạt động' : 'Chưa rõ trạng thái'}
                   </Text>
-                  <Text style={styles.openLink}>Xem chi tiết →</Text>
+                  <Text style={styles.openLink}>Chi tiết  →</Text>
                 </View>
               </Pressable>
             ))}
@@ -688,27 +680,26 @@ function FilterButton({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  content: { flexGrow: 1, width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 28, paddingBottom: 44 },
-  eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, fontFamily: typography.medium },
-  title: { marginTop: 12, color: appColors.ink, fontFamily: typography.extraBold, fontSize: fontSizes['3xl'], lineHeight: 36 },
-  subtitle: { marginTop: 9, color: appColors.muted, fontSize: 15, lineHeight: 23 },
-  panel: { marginTop: 24, borderWidth: 1, borderColor: appColors.border, borderRadius: 20, backgroundColor: appColors.surface, padding: 20 },
+  content: { flexGrow: 1, width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 44 },
+  title: { color: appColors.ink, fontFamily: typography.extraBold, fontSize: fontSizes['3xl'], lineHeight: 40 },
+  panel: { marginTop: 20, borderWidth: 1, borderColor: appColors.border, borderRadius: 20, backgroundColor: appColors.surface, padding: 20 },
   listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
+  listCount: { color: appColors.muted, fontSize: 14, fontFamily: typography.medium },
   sectionTitle: { color: appColors.ink, fontSize: 22, fontWeight: '800', fontFamily: typography.medium },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16, marginBottom: 6 },
-  filterButton: { minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: appColors.border, borderRadius: 999, paddingHorizontal: 13 },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18, marginBottom: 8 },
+  filterButton: { minHeight: 38, justifyContent: 'center', borderWidth: 1, borderColor: appColors.border, borderRadius: 999, paddingHorizontal: 14 },
   selectedFilter: { backgroundColor: appColors.primarySoft, borderColor: appColors.primary },
   filterText: { color: appColors.muted, fontSize: 13, fontWeight: '700', fontFamily: typography.medium },
   selectedFilterText: { color: appColors.primary, fontFamily: typography.medium },
-  templateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: appColors.border, paddingVertical: 17 },
-  templateCopy: { flex: 1, minWidth: 180, gap: 4 },
-  templateName: { color: appColors.ink, fontSize: 16, fontWeight: '800', fontFamily: typography.medium },
-  templateAside: { alignItems: 'flex-end', gap: 8 },
-  status: { color: appColors.primary, fontSize: 12, fontWeight: '700' },
+  templateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: appColors.border, paddingVertical: 20 },
+  templateCopy: { flexGrow: 1, flexShrink: 1, minWidth: 180, gap: 6 },
+  templateName: { color: appColors.ink, fontSize: 17, lineHeight: 25, fontWeight: '800', fontFamily: typography.medium },
+  templateAside: { alignItems: 'flex-end', gap: 10 },
+  status: { color: appColors.primary, fontSize: 12, fontWeight: '700', backgroundColor: appColors.primarySoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
   inactiveStatus: { color: appColors.warmInk },
   unknownStatus: { color: appColors.muted },
   openLink: { color: appColors.primary, fontSize: 13, fontWeight: '700' },
-  code: { color: appColors.muted, fontSize: 12 },
+  code: { color: appColors.muted, fontSize: 12, letterSpacing: 0.3 },
   bodyText: { color: appColors.muted, fontSize: 14, lineHeight: 21, marginTop: 6 },
   metaText: { color: appColors.muted, fontSize: 13, lineHeight: 20 },
   pagination: { alignItems: 'center', borderTopWidth: 1, borderTopColor: appColors.border, paddingTop: 16, gap: 12 },

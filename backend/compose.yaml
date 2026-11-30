@@ -15,6 +15,7 @@ services:
       - ../Database/migrations/004_followup_state.sql:/docker-entrypoint-initdb.d/004_followup_state.sql:ro
       - ../Database/migrations/005_dynamic_roles_and_intake.sql:/docker-entrypoint-initdb.d/005_dynamic_roles_and_intake.sql:ro
       - ../Database/migrations/006_self_access.sql:/docker-entrypoint-initdb.d/006_self_access.sql:ro
+      - ../Database/migrations/007_uas7_push_subscriptions.sql:/docker-entrypoint-initdb.d/007_uas7_push_subscriptions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "psql -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -tAc 'SELECT 1' >/dev/null"]
       interval: 5s

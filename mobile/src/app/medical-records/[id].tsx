@@ -441,6 +441,9 @@ export default function MedicalRecordDetailScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Pressable accessibilityRole="button" accessibilityLabel="Quay về trang chính" onPress={() => router.replace('/home')} style={styles.homeLink}>
+          <Text style={styles.homeLinkText}>← Trang chính</Text>
+        </Pressable>
         <Text style={styles.eyebrow}>BỆNH ÁN / CHI TIẾT</Text>
         <Text style={styles.title}>Bệnh án #{rawId}</Text>
         {loading ? <ActivityIndicator color={appColors.primary} style={styles.loading} /> : null}
@@ -661,6 +664,8 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
   content: { flexGrow: 1, width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 30, paddingBottom: 42 },
+  homeLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginBottom: 10, paddingRight: 12 },
+  homeLinkText: { color: appColors.primary, fontSize: 14, fontWeight: '700' },
   eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { marginTop: 12, color: appColors.ink, fontSize: 29, fontWeight: '800' },
   loading: { marginTop: 25, marginBottom: 15 },

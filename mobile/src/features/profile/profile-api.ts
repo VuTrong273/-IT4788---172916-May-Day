@@ -1,5 +1,6 @@
 import { apiRequest, ApiRequestError, requireApiCode } from '@/api/client';
 import type { Session } from '@/features/auth/session';
+import { cachedRead } from '@/features/offline/cache';
 
 export type Profile = {
   user_id: number;
@@ -77,6 +78,7 @@ function profileFailure(error: unknown): Error {
 
 export const profileApi = {
   async getProfile(session: Session): Promise<Profile> {
+    return cachedRead(session, 'profile', async () => {
     try {
       const response = await apiRequest<ProfileResponse>(
         { method: 'get', url: '/profile' },
@@ -86,6 +88,7 @@ export const profileApi = {
     } catch (error) {
       throw profileFailure(error);
     }
+    });
   },
   async updateProfile(
     session: Session,

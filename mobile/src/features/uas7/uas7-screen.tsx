@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
@@ -28,6 +28,7 @@ import {
 } from '@/features/uas7/uas7-validation';
 import { Uas7Trend } from '@/features/uas7/uas7-trend';
 import { fontSizes, typography } from '@/constants/typography';
+import { enableUas7Reminder, disableUas7Reminder, hasUas7Reminder, type ReminderMode } from './daily-reminder';
 
 const scoreOptions = ['0', '1', '2', '3'];
 
@@ -143,6 +144,41 @@ export function Uas7Screen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdScore, setCreatedScore] = useState<Uas7Score | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reminderMode, setReminderMode] = useState<ReminderMode>(null);
+  const [reminderBusy, setReminderBusy] = useState(false);
+  const [reminderError, setReminderError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!patientId || !patient) return;
+    void hasUas7Reminder(patientId).then(setReminderMode).catch(() => undefined);
+  }, [patientId, patient]);
+
+  useEffect(() => {
+    if (!patientId || !patient || eligibility?.eligible !== 'false' || !reminderMode) return;
+    void disableUas7Reminder(patientId, session?.token)
+      .then(() => setReminderMode(null))
+      .catch(() => undefined);
+  }, [eligibility?.eligible, patient, patientId, reminderMode, session?.token]);
+
+  async function toggleReminder() {
+    if (!patientId || reminderBusy) return;
+    setReminderBusy(true);
+    setReminderError(null);
+    try {
+      if (reminderMode) {
+        await disableUas7Reminder(patientId, session?.token);
+        setReminderMode(null);
+      } else {
+        const mode = await enableUas7Reminder(session!);
+        setReminderMode(mode);
+        if (!mode) setReminderError('Hãy cho phép thông báo trong cài đặt thiết bị.');
+      }
+    } catch {
+      setReminderError('Không thể cập nhật lời nhắc. Hãy thử lại.');
+    } finally {
+      setReminderBusy(false);
+    }
+  }
 
   const load = useCallback(async (active: () => boolean) => {
     const requestedWeekStartDate = weekStartDateRef.current;
@@ -279,6 +315,17 @@ export function Uas7Screen() {
             ? 'Ghi nhận ngứa và số lượng mề đay theo ngày. Chỉ hiển thị kết quả do máy chủ trả về.'
             : `Lịch sử điểm của bệnh nhân #${patientId ?? '—'}. Quyền xem do máy chủ xác nhận.`}
         </Text>
+
+        {patient && eligibility?.eligible === 'true' ? (
+          <View style={styles.infoPanel}>
+            <Text style={styles.panelTitle}>Nhắc chấm UAS7 lúc 20:00</Text>
+            <Text style={styles.mutedText}>{reminderMode === 'push' ? 'Push từ máy chủ đã bật.' : reminderMode === 'local' ? 'Lời nhắc cục bộ đã bật; push chưa đăng ký được.' : 'Nhắc mỗi ngày trên thiết bị này.'}</Text>
+            <Pressable accessibilityRole="button" disabled={reminderBusy} onPress={() => void toggleReminder()}>
+              <Text style={styles.retryText}>{reminderBusy ? 'Đang cập nhật…' : reminderMode ? 'Tắt lời nhắc' : 'Bật lời nhắc'}</Text>
+            </Pressable>
+            {reminderError ? <Text accessibilityRole="alert" style={styles.errorText}>{reminderError}</Text> : null}
+          </View>
+        ) : null}
 
         {!hasPatientContext ? (
           <View style={styles.infoPanel}>

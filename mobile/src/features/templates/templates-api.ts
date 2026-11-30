@@ -4,6 +4,7 @@ import {
   type ApiEnvelope,
 } from '@/api/client';
 import type { Session } from '@/features/auth/session';
+import { cachedRead } from '@/features/offline/cache';
 
 export type TemplateSummary = {
   intake_duration?: 'lt6w' | 'gte6w' | null;
@@ -133,6 +134,7 @@ export const templatesApi = {
     session: Session,
     options: { page: number; limit: number; is_active?: '1' | '0' },
   ): Promise<TemplateListResponse> {
+    return cachedRead(session, `templates.list.${JSON.stringify(options)}`, async () => {
     const response = await apiRequest<TemplateListResponse>(
       {
         method: 'get',
@@ -146,15 +148,18 @@ export const templatesApi = {
       session.token,
     );
     return requireApiCode(response, ['1000'], 'GET /templates/all');
+    });
   },
 
   async get(session: Session, code: string): Promise<TemplateDetail> {
+    return cachedRead(session, `templates.${code}`, async () => {
     const path = `/templates/${encodeURIComponent(code)}`;
     const response = await apiRequest<ApiEnvelope<TemplateDetail>>(
       { method: 'get', url: path },
       session.token,
     );
     return dataFor(response, ['1000'], `GET ${path}`);
+    });
   },
 
   async create(session: Session, input: TemplateWriteInput): Promise<TemplateSummary> {

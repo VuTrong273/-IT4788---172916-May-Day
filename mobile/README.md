@@ -6,9 +6,9 @@
 
 1. Khởi động backend từ thư mục `backend`: `docker compose up -d`. Khi dùng điện thoại, đặt `API_BIND_HOST=0.0.0.0` trong `backend/.env`, sau đó chạy `docker compose up -d api` để áp dụng.
 2. Điện thoại và máy tính kết nối cùng Wi-Fi.
-3. Trong thư mục `mobile`, chạy `npm ci` rồi `npm start`, quét QR bằng Expo Go phù hợp SDK 58 hoặc development build.
+3. Trong thư mục `mobile`, chạy `npm ci` rồi `npm start`; mở bằng Expo Go trên Android. Dùng `npm run web` để thử trên trình duyệt.
 
-`npm start` tự chọn IPv4 LAN của máy tính, kiểm tra backend rồi khởi động Expo với cache mới. Nếu địa chỉ trong `.env.local` vẫn thuộc máy, địa chỉ đó được giữ lại; địa chỉ HTTPS được giữ để dùng backend từ xa. URL được truyền trực tiếp vào tiến trình Expo, không ghi đè file môi trường.
+`npm start` tự chọn IPv4 LAN của máy tính, kiểm tra backend rồi khởi động Expo Go với cache mới. Nếu địa chỉ trong `.env.local` vẫn thuộc máy, địa chỉ đó được giữ lại; địa chỉ HTTPS được giữ để dùng backend từ xa. URL được truyền trực tiếp vào tiến trình Expo, không ghi đè file môi trường. `npm run ios:simulator` dành cho iOS Simulator trên macOS.
 
 Nếu có nhiều card mạng hoặc backend ở máy khác, đặt URL rõ ràng trước khi chạy:
 
@@ -42,3 +42,13 @@ npx expo export --platform android --platform web
 ```
 
 Export kiểm tra đóng gói JavaScript và tài nguyên; không tạo APK hoặc thay thế kiểm thử trên điện thoại thật. Bộ kiểm thử giao diện web sẵn có chạy bằng `npm run test:e2e:web` khi đã cài trình duyệt Playwright.
+
+## Bản cài thử nghiệm Android
+
+`eas.json` có cấu hình `preview` để tạo APK Android. API được đóng vào bản cài theo `EXPO_PUBLIC_API_URL` trong `eas.json`; nếu máy backend đổi IP, cập nhật URL này rồi build lại. Khi thử offline, hãy mở app, đăng nhập và tải bệnh án ít nhất một lần khi còn mạng. Sau đó tắt mạng để kiểm tra dữ liệu đã lưu và đăng xuất.
+
+```powershell
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Lời nhắc UAS7 lúc 20:00 có thể dùng thông báo cục bộ. Push từ backend cần thiết bị được cấp quyền thông báo, đăng ký token thành công và cấu hình FCM trong EAS. Bản iPhone thật hiện chưa được ký và kiểm thử.
