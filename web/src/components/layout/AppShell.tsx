@@ -14,6 +14,7 @@ export function AppShell() {
   const { session, signOut, can, accessReady, accessError, refreshAccess } =
     useAuth();
   const location = useLocation();
+  const labPage = location.pathname === '/app/labs' || location.pathname === '/app/prescriptions';
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -107,7 +108,7 @@ export function AppShell() {
 
   return (
     <div
-      className={`workspace${location.pathname.startsWith("/app/profile") ? " workspace--profile" : ""}${location.pathname === "/app/users" ? " workspace--users" : ""}${location.pathname === "/app/access" ? " workspace--access" : ""}`}
+      className={`workspace${location.pathname.startsWith("/app/profile") ? " workspace--profile" : ""}${location.pathname === "/app/users" ? " workspace--users" : ""}${labPage ? " workspace--labs-fit" : ""}${/^\/app\/records\/\d+$/.test(location.pathname) ? " workspace--record-detail" : ""}${role === "doctor" && location.pathname === "/app" ? " workspace--doctor-dashboard" : ""}${role === "doctor" && location.pathname === "/app/records" ? " workspace--doctor-records" : ""}${role === "doctor" && location.pathname === "/app/patients" ? " workspace--doctor-patients" : ""}${location.pathname === "/app/access" ? " workspace--access" : ""}`}
     >
       {compactScreen && mobileOpen ? (
         <button

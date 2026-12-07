@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiRequestError } from '@/api/client';
 import { appColors } from '@/constants/app-theme';
+import { roleLabels } from '@/features/auth/roles';
 import type { Session } from '@/features/auth/session';
 import { clinicStructureApi, type Branch, type Department, type Room } from '@/features/clinic-structure/clinic-structure-api';
 
@@ -29,6 +30,13 @@ import {
 import { accessControlApi, type AccessRole } from './access-control-api';
 
 const PAGE_SIZE = 20;
+type AccountFilter = 'all' | 'doctor' | 'patient' | 'admin';
+const accountFilters: { value: AccountFilter; label: string }[] = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'doctor', label: 'Bác sĩ' },
+  { value: 'patient', label: 'Bệnh nhân' },
+  { value: 'admin', label: 'Quản trị viên' },
+];
 type Editor = 'create-user' | 'create-staff' | 'edit-user' | 'assign-staff' | null;
 type Gender = 'male' | 'female' | 'other';
 type Draft = {
@@ -65,7 +73,22 @@ function errorText(error: unknown): string {
 }
 
 function isStaffDetail(user: AdminUserDetail): boolean {
-  return 'branch_id' in user || 'department_id' in user || 'room_id' in user;
+  return user.base_role === 'doctor';
+}
+
+function accountRoleLabel(user: AdminUserListItem | AdminUserDetail): string {
+  return user.base_role ? roleLabels[user.base_role] : `Vai trò ID ${user.role_id}`;
+}
+
+function isDoctorRole(role: AccessRole, roles: AccessRole[]): boolean {
+  const seen = new Set<number>();
+  let current: AccessRole | undefined = role;
+  while (current && !seen.has(current.id)) {
+    if (current.name === 'doctor' || current.actor_type === 'doctor') return true;
+    seen.add(current.id);
+    current = roles.find((candidate) => candidate.id === current?.parent_role_id);
+  }
+  return false;
 }
 
 function parseId(value: string): number | null {
@@ -157,6 +180,7 @@ export function AdminUsersScreen({ session }: { session: Session }) {
   const [users, setUsers] = useState<AdminUserListItem[]>([]);
   const [total, setTotal] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(1);
+  const [accountFilter, setAccountFilter] = useState<AccountFilter>('all');
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -183,7 +207,7 @@ export function AdminUsersScreen({ session }: { session: Session }) {
 
   useEffect(() => {
     let active = true;
-    adminUsersApi.listUsers(session, { page, limit: PAGE_SIZE })
+    adminUsersApi.listUsers(session, { page, limit: PAGE_SIZE, baseRole: accountFilter === 'all' ? undefined : accountFilter })
       .then((response) => {
         if (!active) return;
         setUsers(response.data);
@@ -198,7 +222,7 @@ export function AdminUsersScreen({ session }: { session: Session }) {
     return () => {
       active = false;
     };
-  }, [page, reloadKey, session]);
+  }, [accountFilter, page, reloadKey, session]);
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -554,6 +578,26 @@ export function AdminUsersScreen({ session }: { session: Session }) {
           </View>
           {loading ? <ActivityIndicator color={appColors.primary} /> : null}
         </View>
+        <View style={styles.optionList}>
+          {accountFilters.map((filter) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: accountFilter === filter.value }}
+              key={filter.value}
+              onPress={() => {
+                if (accountFilter === filter.value) return;
+                setAccountFilter(filter.value);
+                setPage(1);
+                setUsers([]);
+                setTotal(undefined);
+                setListError(null);
+                setLoading(true);
+              }}
+              style={[styles.option, accountFilter === filter.value && styles.selectedOption]}>
+              <Text style={[styles.optionText, accountFilter === filter.value && styles.selectedOptionText]}>{filter.label}</Text>
+            </Pressable>
+          ))}
+        </View>
 
         {listError ? (
           <View style={styles.errorCard}>
@@ -577,7 +621,7 @@ export function AdminUsersScreen({ session }: { session: Session }) {
                 onPress={() => selectUser(user)}
                 style={[styles.userCard, selectedId === user.user_id && styles.selectedUserCard]}>
                 <Text style={styles.userName}>{user.full_name}</Text>
-                <Text style={styles.userMeta}>{user.phone} · Vai trò ID {user.role_id}</Text>
+                <Text style={styles.userMeta}>{user.phone} · {accountRoleLabel(user)}</Text>
                 <Text style={[styles.status, user.is_active === 1 ? styles.activeStatus : styles.inactiveStatus]}>
                   {user.is_active === 1 ? 'Đang hoạt động' : 'Đã khoá'}
                 </Text>
@@ -662,7 +706,7 @@ export function AdminUsersScreen({ session }: { session: Session }) {
             {editor !== 'assign-staff' ? (
               <OptionChips
                 label="Vai trò"
-                items={roles}
+                items={editor === 'create-staff' ? roles.filter((role) => isDoctorRole(role, roles)) : roles}
                 selectedId={parseId(draft.roleId)}
                 onSelect={(id) => setDraft((current) => ({ ...current, roleId: id === null ? '' : String(id) }))}
               />
@@ -756,9 +800,18 @@ export function AdminUsersScreen({ session }: { session: Session }) {
               <>
                 <Text style={styles.detailLine}>Mã người dùng: {detail.user_id}</Text>
                 <Text style={styles.detailLine}>Số điện thoại: {detail.phone}</Text>
-                <Text style={styles.detailLine}>Vai trò ID: {detail.role_id}</Text>
+                <Text style={styles.detailLine}>Vai trò: {accountRoleLabel(detail)}</Text>
+                <Text style={styles.detailLine}>Giới tính: {detail.gender === 'male' ? 'Nam' : detail.gender === 'female' ? 'Nữ' : detail.gender === 'other' ? 'Khác' : 'Chưa cập nhật'}</Text>
                 {detail.is_active !== undefined ? (
                   <Text style={styles.detailLine}>Trạng thái: {detail.is_active === 1 ? 'Đang hoạt động' : 'Đã khoá'}</Text>
+                ) : null}
+                {detail.base_role === 'patient' ? (
+                  <>
+                    <Text style={styles.detailLine}>Năm sinh: {detail.year_of_birth ?? 'Chưa cập nhật'}</Text>
+                    <Text style={styles.detailLine}>Địa chỉ: {[detail.hamlet_address, detail.commune_address, detail.city_address].filter(Boolean).join(', ') || 'Chưa cập nhật'}</Text>
+                    <Text style={styles.detailLine}>Số BHYT: {detail.health_insurance_number || 'Chưa cập nhật'}</Text>
+                    <Text style={styles.detailLine}>Người thân liên hệ: {detail.next_of_kin_name || 'Chưa cập nhật'}{detail.next_of_kin_phone ? ` · ${detail.next_of_kin_phone}` : ''}</Text>
+                  </>
                 ) : null}
                 {isStaffDetail(detail) ? (
                   <Text style={styles.detailLine}>

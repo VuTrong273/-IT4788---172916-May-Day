@@ -15,6 +15,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { appColors } from '@/constants/app-theme';
+import { typography } from '@/constants/typography';
 import { AppIcon } from '@/components/ui/app-icon';
 import { roleLabels, type UserRole } from '@/features/auth/roles';
 import { clearAuthenticatedSession } from '@/features/auth/sign-out';
@@ -49,6 +50,7 @@ export function WorkspaceShell({ session, role, children }: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [jumpQuery, setJumpQuery] = useState('');
+  const [jumpError, setJumpError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [showingCachedData, setShowingCachedData] = useState(false);
   useEffect(() => subscribeOfflineCache(setShowingCachedData), []);
@@ -62,14 +64,21 @@ export function WorkspaceShell({ session, role, children }: Props) {
   function navigateTo(item: WorkspaceNavigationItem) {
     setDrawerOpen(false);
     setMoreOpen(false);
+    setJumpError(false);
     if (pathname !== item.href) router.push(item.href as Href);
   }
 
   function jumpToDestination() {
     const query = jumpQuery.trim().toLocaleLowerCase('vi');
+    if (!query) return;
     const match = items.find((item) => item.label.toLocaleLowerCase('vi').includes(query));
-    if (match) navigateTo(match);
-    setJumpQuery('');
+    if (match) {
+      navigateTo(match);
+      setJumpQuery('');
+      setJumpError(false);
+    } else {
+      setJumpError(true);
+    }
   }
 
   async function signOut() {
@@ -147,8 +156,8 @@ export function WorkspaceShell({ session, role, children }: Props) {
               </Pressable>
             ) : null}
             <View style={styles.breadcrumb}>
-              <Text style={styles.breadcrumbBrand}>May Day</Text>
-              <Text accessibilityElementsHidden style={styles.breadcrumbDivider}>›</Text>
+              {width >= TABLET_BREAKPOINT ? <Text style={styles.breadcrumbBrand}>May Day</Text> : null}
+              {width >= TABLET_BREAKPOINT ? <Text accessibilityElementsHidden style={styles.breadcrumbDivider}>›</Text> : null}
               <Text accessibilityRole="header" numberOfLines={1} style={styles.breadcrumbTitle}>{title}</Text>
             </View>
             {width >= TABLET_BREAKPOINT ? (
@@ -160,7 +169,7 @@ export function WorkspaceShell({ session, role, children }: Props) {
                   placeholderTextColor={appColors.muted}
                   returnKeyType="search"
                   value={jumpQuery}
-                  onChangeText={setJumpQuery}
+                  onChangeText={(value) => { setJumpQuery(value); setJumpError(false); }}
                   onSubmitEditing={jumpToDestination}
                   style={styles.searchInput}
                 />
@@ -181,9 +190,33 @@ export function WorkspaceShell({ session, role, children }: Props) {
               {wide ? <Text style={styles.profileChevron}>⌄</Text> : null}
             </Pressable>
           </View>
+          {jumpError ? <Text accessibilityRole="alert" style={styles.jumpError}>Không tìm thấy chức năng phù hợp. Hãy thử tên khác.</Text> : null}
 
           {showingCachedData ? <Text accessibilityRole="alert" style={styles.offlineBanner}>Đang xem dữ liệu đã lưu trên thiết bị. Cần có mạng để cập nhật.</Text> : null}
-          <View style={styles.page}>{!session.access ? <View><Text accessibilityRole="alert">{session.accessError ?? 'Đang tải quyền truy cập…'}</Text><Pressable accessibilityRole="button" onPress={() => void retryAccess()}><Text>Tải lại quyền truy cập</Text></Pressable></View> : canOpenMobilePage(session, pathname) ? children : <Text accessibilityRole="alert">Bạn chưa được cấp quyền sử dụng chức năng này.</Text>}</View>
+          <View style={styles.page}>
+            {!session.access ? (
+              <View style={styles.stateCard}>
+                <Text accessibilityRole="header" style={styles.stateTitle}>
+                  {session.accessError ? 'Chưa tải được quyền truy cập' : 'Đang chuẩn bị không gian làm việc'}
+                </Text>
+                <Text accessibilityRole="alert" style={styles.stateDescription}>
+                  {session.accessError ?? 'Vui lòng chờ trong giây lát…'}
+                </Text>
+                {session.accessError ? (
+                  <Pressable accessibilityRole="button" onPress={() => void retryAccess()} style={styles.stateButton}>
+                    <Text style={styles.stateButtonText}>Thử tải lại</Text>
+                  </Pressable>
+                ) : <ActivityIndicator color={appColors.primary} style={styles.stateSpinner} />}
+              </View>
+            ) : canOpenMobilePage(session, pathname) ? children : (
+              <View style={styles.stateCard}>
+                <Text accessibilityRole="header" style={styles.stateTitle}>Chưa có quyền truy cập</Text>
+                <Text accessibilityRole="alert" style={styles.stateDescription}>
+                  Tài khoản của bạn chưa được cấp quyền sử dụng chức năng này.
+                </Text>
+              </View>
+            )}
+          </View>
           {wide ? (
             <View style={styles.workspaceFooter}>
               <Text style={styles.footerText}>© {new Date().getFullYear()} May Day Healthcare</Text>
@@ -210,9 +243,11 @@ export function WorkspaceShell({ session, role, children }: Props) {
                     expanded: moreOpen,
                   }}
                   onPress={() => setMoreOpen(true)}
-                  style={({ pressed }) => [styles.bottomItem, pressed && styles.pressed]}>
-                  <AppIcon name="more" size={24} color={moreOpen || isAnyNavigationItemActive(pathname, mobileNavigation.overflow) ? appColors.primary : appColors.muted} />
-                  <Text style={styles.bottomLabel}>Thêm</Text>
+                  style={({ pressed }) => [styles.bottomItem, (moreOpen || isAnyNavigationItemActive(pathname, mobileNavigation.overflow)) && styles.bottomItemActive, pressed && styles.pressed]}>
+                  <View style={[styles.navigationIcon, styles.navigationIconCompact, (moreOpen || isAnyNavigationItemActive(pathname, mobileNavigation.overflow)) && styles.navigationIconActive]}>
+                    <AppIcon name="more" size={23} color={moreOpen || isAnyNavigationItemActive(pathname, mobileNavigation.overflow) ? appColors.primary : appColors.muted} />
+                  </View>
+                  <Text style={[styles.bottomLabel, (moreOpen || isAnyNavigationItemActive(pathname, mobileNavigation.overflow)) && styles.activeLabel]}>Thêm</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -442,26 +477,33 @@ const styles = StyleSheet.create({
   workspaceAvatarText: { color: appColors.primary, fontSize: 16, fontWeight: '900' },
   workspaceCopy: { flex: 1 },
   workspaceName: { color: appColors.ink, fontSize: 13, fontWeight: '800' },
-  workspaceCaption: { marginTop: 3, color: appColors.muted, fontSize: 11 },
+  workspaceCaption: { marginTop: 3, color: appColors.muted, fontSize: 12 },
   main: { flex: 1, minWidth: 0, backgroundColor: appColors.canvas },
   topbar: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 17, borderBottomWidth: 1, borderBottomColor: appColors.border, backgroundColor: appColors.surface, paddingHorizontal: 26 },
-  topbarCompact: { paddingHorizontal: 20, gap: 12, height: 58 },
+  topbarCompact: { paddingHorizontal: 18, gap: 12, height: 60 },
   breadcrumb: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   breadcrumbBrand: { color: appColors.muted, fontSize: 13 },
   breadcrumbDivider: { color: appColors.muted, fontSize: 19 },
-  breadcrumbTitle: { flexShrink: 1, color: appColors.ink, fontSize: 15, fontWeight: '700' },
+  breadcrumbTitle: { flexShrink: 1, color: appColors.ink, fontFamily: typography.bold, fontSize: 17 },
   headerIconButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: appColors.primarySoft },
   headerGlyph: { color: appColors.primary, fontSize: 18 },
   jumpSearch: { width: 250, height: 38, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: appColors.border, borderRadius: 10, backgroundColor: appColors.canvas, paddingHorizontal: 10 },
+  jumpError: { paddingHorizontal: 18, paddingVertical: 8, backgroundColor: appColors.dangerSoft, color: appColors.danger, fontFamily: typography.regular, fontSize: 13 },
   searchGlyph: { color: appColors.muted, fontSize: 20 },
-  searchInput: { flex: 1, minWidth: 0, paddingVertical: 0, color: appColors.ink, fontSize: 12 },
-  profileButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 3 },
-  avatar: { width: 36, height: 36, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', borderRadius: 12, backgroundColor: appColors.primarySoft, color: appColors.primary, fontSize: 13, fontWeight: '900', lineHeight: 36 },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 0, color: appColors.ink, fontSize: 14 },
+  profileButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 3 },
+  avatar: { width: 38, height: 38, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', borderRadius: 12, backgroundColor: appColors.primarySoft, color: appColors.primary, fontSize: 13, fontWeight: '900', lineHeight: 38 },
   profileCopy: { maxWidth: 152 },
   profileName: { color: appColors.ink, fontSize: 12, fontWeight: '800' },
   profileRole: { marginTop: 3, color: appColors.muted, fontSize: 11 },
   profileChevron: { marginLeft: 2, color: appColors.muted, fontSize: 15 },
   page: { flex: 1, minHeight: 0 },
+  stateCard: { alignSelf: 'center', width: '100%', maxWidth: 460, marginTop: 32, marginHorizontal: 16, padding: 22, borderWidth: 1, borderColor: appColors.border, borderRadius: 18, backgroundColor: appColors.surface },
+  stateTitle: { color: appColors.ink, fontSize: 18, fontWeight: '800' },
+  stateDescription: { marginTop: 8, color: appColors.muted, fontSize: 14, lineHeight: 21 },
+  stateButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 18, borderRadius: 12, backgroundColor: appColors.primary },
+  stateButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  stateSpinner: { alignSelf: 'flex-start', marginTop: 18 },
   offlineBanner: { backgroundColor: '#FFF3D6', color: '#684900', paddingHorizontal: 16, paddingVertical: 9, fontSize: 13 },
   workspaceFooter: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: appColors.border, backgroundColor: appColors.surface, paddingHorizontal: 26 },
   footerText: { color: appColors.muted, fontSize: 10 },
@@ -469,21 +511,21 @@ const styles = StyleSheet.create({
   navScroll: { paddingBottom: 14 },
   navGroup: { marginBottom: 12, paddingHorizontal: 12 },
   navGroupHeader: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 4, paddingHorizontal: 10 },
-  navGroupLabel: { color: appColors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+  navGroupLabel: { color: appColors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   navGroupChevron: { color: appColors.muted, fontSize: 16 },
   navItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4, borderRadius: 12, paddingHorizontal: 11 },
   navItemActive: { backgroundColor: appColors.primarySoft },
   navGlyph: { width: 20, textAlign: 'center', color: appColors.muted, fontSize: 17 },
   activeGlyph: { color: appColors.primary },
-  navLabel: { flex: 1, color: appColors.ink, fontSize: 14, fontWeight: '600' },
+  navLabel: { flex: 1, color: appColors.ink, fontFamily: typography.semiBold, fontSize: 14 },
   navigationIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: appColors.canvas },
-  navigationIconCompact: { width: 48, height: 30, backgroundColor: 'transparent', borderRadius: 18 },
+  navigationIconCompact: { width: 48, height: 32, backgroundColor: 'transparent', borderRadius: 18 },
   navigationIconActive: { backgroundColor: appColors.primarySoft },
   activeLabel: { color: appColors.primary, fontWeight: '900' },
   navFooter: { borderTopWidth: 1, borderTopColor: appColors.border, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
   scopeCard: { marginBottom: 11, borderRadius: 10, backgroundColor: appColors.canvas, padding: 11 },
   scopeTitle: { color: appColors.ink, fontSize: 11, fontWeight: '800' },
-  scopeText: { marginTop: 4, color: appColors.muted, fontSize: 10, lineHeight: 15 },
+  scopeText: { marginTop: 4, color: appColors.muted, fontSize: 12, lineHeight: 18 },
   identityRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 9 },
   avatarSmall: { width: 32, height: 32, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', borderRadius: 11, backgroundColor: appColors.primarySoft, color: appColors.primary, fontSize: 12, fontWeight: '900', lineHeight: 32 },
   identityCopy: { flex: 1, minWidth: 0 },
@@ -493,11 +535,11 @@ const styles = StyleSheet.create({
   logoutGlyph: { color: '#A43B3B', fontSize: 18 },
   sidebarLogout: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 2 },
   sidebarLogoutText: { color: '#A43B3B', fontSize: 11, fontWeight: '700' },
-  bottomBar: { minHeight: 66, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: appColors.border, backgroundColor: appColors.surface, paddingTop: 6 },
-  bottomItem: { minWidth: 54, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 3, paddingVertical: 3 },
+  bottomBar: { minHeight: 72, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: appColors.border, backgroundColor: appColors.surface, paddingTop: 7 },
+  bottomItem: { minWidth: 54, minHeight: 56, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 3, paddingVertical: 4 },
   bottomItemActive: { borderRadius: 12, marginHorizontal: 2 },
   bottomGlyph: { minHeight: 21, color: appColors.muted, fontSize: 17, fontWeight: '700' },
-  bottomLabel: { maxWidth: 90, color: appColors.muted, fontSize: 10, fontWeight: '600' },
+  bottomLabel: { maxWidth: 90, color: appColors.muted, fontFamily: typography.semiBold, fontSize: 12 },
   modalRoot: { flex: 1, flexDirection: 'row' },
   modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 37, 64, 0.35)' },
   drawer: { width: 320, maxWidth: '86%', alignSelf: 'stretch', backgroundColor: appColors.surface, paddingHorizontal: 12 },

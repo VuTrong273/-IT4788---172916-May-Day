@@ -1,5 +1,6 @@
 
 import { StyleSheet } from 'react-native';
+import { typography } from '@/constants/typography';
 
 export const styles = StyleSheet.create({
   safeArea: {
@@ -60,15 +61,15 @@ export const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 1100,
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 32,
   },
 
-  // Header
 
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
@@ -98,7 +99,6 @@ export const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '700',
     lineHeight: 36,
-    fontFamily: 'Montserrat',
   },
 
   brandName: {
@@ -106,21 +106,19 @@ export const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '900',
     letterSpacing: 1.3,
-    fontFamily: 'Montserrat',
   },
 
   brandDescription: {
     color: '#6C91A9',
-    fontSize: 11,
+    fontFamily: typography.regular,
+    fontSize: 12,
     letterSpacing: 0.5,
-    fontFamily: 'Montserrat',
   },
 
   hospitalHeader: {
     flex: 1,
     alignItems: 'center',
     paddingHorizontal: 8,
-    fontFamily: 'Montserrat',
   },
 
   hospitalNameRow: {
@@ -128,7 +126,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    fontFamily: 'Montserrat',
   },
 
   hospitalPlus: {
@@ -144,38 +141,37 @@ export const styles = StyleSheet.create({
     fontWeight: '900',
     textAlign: 'center',
     letterSpacing: 0.5,
-    fontFamily: 'Montserrat',
   },
 
   hospitalEnglish: {
     color: '#66869D',
-    fontSize: 8,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.7,
     textAlign: 'center',
     marginTop: 3,
-    fontFamily: 'Montserrat',
   },
 
   hospitalSubtitle: {
     color: '#375C78',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 8,
     lineHeight: 15,
-    fontFamily: 'Montserrat',
   },
 
   roleBadge: {
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#A8D2E8',
+    backgroundColor: 'rgba(255,255,255,0.82)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 8,
     lineHeight: 15,
-    fontFamily: 'Montserrat',
   },
 
 
@@ -184,7 +180,6 @@ export const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     textAlign: 'center',
-    fontFamily: 'Montserrat',
   },
 
   headerDivider: {
@@ -195,7 +190,6 @@ export const styles = StyleSheet.create({
     opacity: 0.8,
   },
 
-  // Login card
 
   loginCard: {
     width: '100%',
@@ -203,9 +197,9 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 22,
-    paddingHorizontal: 30,
-    paddingTop: 32,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 26,
     borderWidth: 1,
     borderColor: '#E4EEF4',
 
@@ -221,28 +215,75 @@ export const styles = StyleSheet.create({
 
   cardHeading: {
     alignItems: 'center',
-    marginBottom: 28,
+    marginBottom: 22,
   },
 
   title: {
     color: '#07518A',
+    fontFamily: typography.extraBold,
     fontSize: 27,
-    fontWeight: '900',
     letterSpacing: 1.2,
     textAlign: 'center',
-    fontFamily: 'Montserrat',
   },
 
   subtitle: {
     marginTop: 7,
     color: '#8299A9',
-    fontSize: 13,
+    fontFamily: typography.regular,
+    fontSize: 15,
+    lineHeight: 23,
     textAlign: 'center',
-    fontFamily: 'Montserrat',
   },
 
   form: {
-    gap: 20,
+    gap: 18,
+  },
+
+  serverAddressTrigger: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+
+  serverAddressLink: {
+    color: '#07518A',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  serverAddressBox: {
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#D5E4EF',
+    borderRadius: 12,
+    backgroundColor: '#F6FAFD',
+    padding: 12,
+  },
+
+  serverAddressInput: {
+    minHeight: 48,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#BDD8E6',
+    borderRadius: 10,
+    borderWidth: 1,
+    color: '#173D55',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+
+  serverAddressSave: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: '#07518A',
+  },
+
+  serverAddressSaveText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 
   formOptions: {
@@ -264,13 +305,11 @@ export const styles = StyleSheet.create({
     color: '#4C8BAC',
     fontSize: 15,
     fontWeight: '800',
-    fontFamily: 'Montserrat',
   },
 
   roleDescriptionText: {
     color: '#849AAA',
-    fontSize: 12,
-    fontFamily: 'Montserrat',
+    fontSize: 13,
   },
 
   forgotLink: {
@@ -283,10 +322,8 @@ export const styles = StyleSheet.create({
     color: '#07518A',
     fontSize: 13,
     fontWeight: '800',
-    fontFamily: 'Montserrat',
   },
 
-  // Message
 
   messageBox: {
     borderRadius: 10,
@@ -300,7 +337,6 @@ export const styles = StyleSheet.create({
     color: '#175B83',
     fontSize: 13,
     lineHeight: 20,
-    fontFamily: 'Montserrat',
   },
 
   errorBox: {
@@ -312,7 +348,6 @@ export const styles = StyleSheet.create({
     color: '#A62F3D',
   },
 
-  // Login button
   backButton: {
     width: '100%',
     alignSelf: 'stretch',
@@ -332,7 +367,6 @@ export const styles = StyleSheet.create({
 
   backButtonText: {
     color: '#07518A',
-    fontFamily: 'Montserrat',
     fontSize: 16,
     fontWeight: '700',
     textAlign: 'center',
@@ -371,7 +405,6 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 20,
     fontWeight: '700',
-    fontFamily: 'Montserrat',
   },
 
   loginButtonText: {
@@ -379,10 +412,8 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: 0.8,
-    fontFamily: 'Montserrat',
   },
 
-  // Patient notice
 
   patientNotice: {
     backgroundColor: '#F0F6FC',
@@ -399,14 +430,13 @@ export const styles = StyleSheet.create({
     color: '#07518A',
     fontSize: 12,
     fontWeight: '900',
-    fontFamily: 'Montserrat',
   },
 
   patientNoticeText: {
     color: '#647E91',
-    fontSize: 11,
-    lineHeight: 18,
-    fontFamily: 'Montserrat',
+    fontFamily: typography.regular,
+    fontSize: 13,
+    lineHeight: 20,
   },
 
   patientNoticeBold: {
@@ -414,7 +444,6 @@ export const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  // Signup
 
   signupRow: {
     alignItems: 'center',
@@ -428,7 +457,6 @@ export const styles = StyleSheet.create({
   signupPrompt: {
     color: '#8299A9',
     fontSize: 14,
-    fontFamily: 'Montserrat',
   },
 
   signupLink: {
@@ -441,10 +469,8 @@ export const styles = StyleSheet.create({
     color: '#07518A',
     fontSize: 14,
     fontWeight: '800',
-    fontFamily: 'Montserrat',
   },
 
-  // Footer
 
   footer: {
     alignItems: 'center',
@@ -461,20 +487,17 @@ export const styles = StyleSheet.create({
 
   footerText: {
     color: '#7591A5',
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
-    fontFamily: 'Montserrat',
   },
 
   footerSubtext: {
     color: '#A1B4C1',
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 1,
-    fontFamily: 'Montserrat',
   },
 
   
-  // Form dùng cho quên mật khẩu
   authForm: {
     gap: 18,
   },
@@ -487,7 +510,6 @@ export const styles = StyleSheet.create({
     color: '#174B6D',
     fontSize: 14,
     fontWeight: '700',
-    fontFamily: 'Montserrat',
   },
 
   authInput: {
@@ -499,14 +521,12 @@ export const styles = StyleSheet.create({
     color: '#174B6D',
     fontSize: 15,
     paddingHorizontal: 16,
-    fontFamily: 'Montserrat',
   },
 
   authError: {
     color: '#A62F3D',
     fontSize: 13,
     lineHeight: 20,
-    fontFamily: 'Montserrat',
   },
 
   authPrimaryButton: {
@@ -528,7 +548,6 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: 0.5,
-    fontFamily: 'Montserrat',
   },
 
   authSecondaryButton: {
@@ -541,7 +560,6 @@ export const styles = StyleSheet.create({
     color: '#07518A',
     fontSize: 13,
     fontWeight: '800',
-    fontFamily: 'Montserrat',
   },
 
   authRoot: {

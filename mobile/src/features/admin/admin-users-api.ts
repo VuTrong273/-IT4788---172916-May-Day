@@ -6,6 +6,7 @@ export type AdminUserListItem = {
   full_name: string;
   phone: string;
   role_id: number;
+  base_role?: 'admin' | 'doctor' | 'patient' | null;
   is_active: 0 | 1;
 };
 
@@ -14,7 +15,19 @@ export type AdminUserDetail = {
   full_name: string;
   phone: string;
   role_id: number;
+  base_role?: 'admin' | 'doctor' | 'patient' | null;
   gender?: 'male' | 'female' | 'other' | null;
+  year_of_birth?: number | null;
+  career?: string | null;
+  ethnic?: string | null;
+  hamlet_address?: string | null;
+  commune_address?: string | null;
+  city_address?: string | null;
+  work_place?: string | null;
+  health_insurance_number?: string | null;
+  health_insurance_validate?: string | null;
+  next_of_kin_name?: string | null;
+  next_of_kin_phone?: string | null;
   is_active?: 0 | 1;
   branch_id?: number | null;
   department_id?: number | null;
@@ -78,7 +91,7 @@ async function request<T>(
 export const adminUsersApi = {
   async listUsers(
     session: Session,
-    options: { page: number; limit: number; roleId?: number },
+    options: { page: number; limit: number; roleId?: number; baseRole?: 'doctor' | 'patient' | 'admin' },
   ): Promise<AdminUserPage> {
     const response = await apiRequest<AdminUserPage>(
       {
@@ -88,6 +101,7 @@ export const adminUsersApi = {
           page: options.page,
           limit: options.limit,
           role_id: options.roleId,
+          base_role: options.baseRole,
         },
       },
       session.token,

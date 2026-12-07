@@ -60,17 +60,14 @@ export function LoginPage() {
 
   return (
     <main className="medical-login-wrapper">
-      {/* Background medical tech atmosphere */}
       <div className="medical-bg-layer" aria-hidden="true">
         <div className="medical-bg-ambient" />
         <div className="medical-bg-grid" />
         <div className="medical-bg-nodes" />
       </div>
 
-      {/* Top hospital branding banner (as in sample layout) */}
       <header className="hospital-top-banner">
         <div className="hospital-top-inner">
-          {/* Left: Project identity / Software crest */}
           <div className="brand-crest">
             <span className="brand-crest__badge">
               <span className="brand-crest__cross">+</span>
@@ -82,7 +79,6 @@ export function LoginPage() {
             </div>
           </div>
 
-          {/* Center-Top: Hospital official accreditation mark */}
           <div className="hospital-title-block">
             <div className="hospital-title-sub">
               <span className="red-cross-mark" aria-hidden="true">
@@ -98,22 +94,18 @@ export function LoginPage() {
             </p>
           </div>
 
-          {/* Right spacer for symmetrical centering */}
           <div className="hospital-top-extra" aria-hidden="true">
             <span className="hospital-badge-pill">CỔNG BÁC SĨ & QUẢN TRỊ</span>
           </div>
         </div>
       </header>
 
-      {/* Center login card */}
       <section className="login-card-container">
         <div className="hospital-login-card">
-          {/* Card Header */}
           <div className="login-card-header">
             <h2 className="login-card-title">ĐĂNG NHẬP</h2>
           </div>
 
-          {/* Success notification if returning from password reset */}
           {locationState?.message ? (
             <div className="login-alert login-alert--success" role="status">
               <Icon name="check" size={17} />
@@ -121,7 +113,6 @@ export function LoginPage() {
             </div>
           ) : null}
 
-          {/* Error notification */}
           {error ? (
             <div className="login-alert login-alert--error" role="alert">
               <Icon name="alert" size={18} />
@@ -129,7 +120,6 @@ export function LoginPage() {
             </div>
           ) : null}
 
-          {/* Login Form */}
           <form className="hospital-login-form" onSubmit={handleSubmit} noValidate>
             <div className="hospital-form-group">
               <TextField
@@ -199,7 +189,6 @@ export function LoginPage() {
             </Button>
           </form>
 
-          {/* Patient notice */}
           <div className="login-card-footer">
             <div className="patient-app-hint">
               <strong>Bệnh nhân ngoại trú?</strong>
@@ -212,7 +201,6 @@ export function LoginPage() {
         </div>
       </section>
 
-      {/* Hospital Footer */}
       <footer className="hospital-login-footer">
         <p>© {new Date().getFullYear()} BỆNH VIỆN DA LIỄU TRUNG ƯƠNG</p>
       </footer>

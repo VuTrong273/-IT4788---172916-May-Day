@@ -1932,9 +1932,85 @@
 .record-detail-page .privacy-card strong { color: #4b6c83; font-size: 14px; }
 .record-detail-page .privacy-card p { margin: 0; color: #7a90a2; font-size: 13px; line-height: 1.7; }
 .record-detail-page .accept-panel p { color: var(--record-muted); font-size: 14px; line-height: 1.7; }
+.workspace--doctor-dashboard .workspace__main,
+.workspace--doctor-records .workspace__main,
+.workspace--doctor-patients .workspace__main { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.workspace--doctor-dashboard .topbar, .workspace--doctor-dashboard .workspace-footer,
+.workspace--doctor-records .topbar, .workspace--doctor-records .workspace-footer,
+.workspace--doctor-patients .topbar, .workspace--doctor-patients .workspace-footer { flex-shrink: 0; }
+.workspace--doctor-dashboard .page-content,
+.workspace--doctor-records .page-content,
+.workspace--doctor-patients .page-content { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-block: 14px; }
+.dashboard-page--doctor { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.dashboard-page--doctor .page-header { flex-shrink: 0; margin-bottom: 0; }
+.dashboard-page--doctor .page-header .eyebrow { display: none; }
+.dashboard-page--doctor .page-header h1 { font-size: 25px; }
+.dashboard-page--doctor .section-heading { flex-shrink: 0; margin: 0; }
+.dashboard-page--doctor .stat-grid { flex-shrink: 0; margin-bottom: 0; gap: 12px; }
+.dashboard-page--doctor .stat-card { padding: 12px 16px; }
+.dashboard-page--doctor .stat-card__icon { margin-bottom: 6px; }
+.dashboard-page--doctor .stat-card__note { margin-top: 2px; }
+.dashboard-page--doctor .dashboard-grid { flex: 1 1 auto; min-height: 0; gap: 14px; }
+.dashboard-page--doctor .dashboard-grid--doctor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard-page--doctor .dashboard-grid > .panel { min-height: 0; overflow-y: auto; padding: 14px 18px; }
+.dashboard-page--doctor .dashboard-grid--doctor > .panel { display: flex; flex-direction: column; }
+.dashboard-page--doctor .dashboard-grid--doctor .record-preview-list { min-height: 0; overflow-y: auto; }
+.dashboard-page--doctor .dashboard-grid--doctor .record-preview__copy { min-width: 0; }
+.dashboard-page--doctor .dashboard-grid--doctor .record-preview__copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-page--doctor .record-preview { padding: 7px 11px; }
+.dashboard-page--doctor .shortcut { padding: 9px 11px; }
+.dashboard-page--doctor .privacy-note { margin-top: 10px; padding-top: 10px; }
+.workspace--doctor-records .records-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.workspace--doctor-records .records-page .page-header { flex-shrink: 0; margin-bottom: 10px; }
+.workspace--doctor-records .records-page .page-header .eyebrow { display: none; }
+.workspace--doctor-records .records-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.workspace--doctor-records .records-panel-heading { flex-shrink: 0; padding: 10px 16px; }
+.workspace--doctor-records .records-toolbar { flex-shrink: 0; padding: 10px 16px; }
+.workspace--doctor-records .records-panel .data-table-wrap { min-height: 0; overflow-x: auto; overflow-y: hidden; padding-inline: 16px; }
+.workspace--doctor-records .records-panel .data-table th { padding: 9px 12px; }
+.workspace--doctor-records .records-panel .data-table td { padding: 9px 12px; }
+.workspace--doctor-records .records-panel .table-footer { flex-shrink: 0; margin-top: auto; padding: 10px 16px; }
+.workspace--doctor-patients .patients-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.workspace--doctor-patients .patients-page .page-header { flex-shrink: 0; margin-bottom: 10px; }
+.workspace--doctor-patients .patients-page .page-header .eyebrow { display: none; }
+.workspace--doctor-patients .patient-search-panel { flex-shrink: 0; padding: 12px 16px; margin-bottom: 10px; }
+.workspace--doctor-patients .patients-page > .ops-resource { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin-bottom: 0; }
+.workspace--doctor-patients .patients-page > .ops-resource .data-table-wrap { min-height: 0; overflow-x: auto; overflow-y: auto; }
+.workspace--doctor-patients .patients-page > .ops-resource .table-footer { margin-top: auto; }
+.workspace--record-detail .workspace__main { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.workspace--record-detail .topbar, .workspace--record-detail .workspace-footer { flex-shrink: 0; }
+.workspace--record-detail .page-content { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-block: 14px; }
+.record-detail-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.record-detail-page .detail-back { flex-shrink: 0; margin-bottom: 8px; }
+.record-detail-page .record-identity { flex-shrink: 0; padding: 8px 0 12px; margin-bottom: 12px; }
+.record-detail-page .detail-grid { flex: 1 1 auto; min-height: 0; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); }
+.record-detail-page .detail-main-column, .record-detail-page .detail-side-column { min-height: 0; gap: 12px; }
+.record-detail-page .detail-side-column { padding-top: 54px; overflow-y: auto; }
+.record-detail-page .record-navigation { flex-shrink: 0; padding: 4px; }
+.record-detail-page .record-navigation button { padding: 9px 10px; }
+.record-detail-page .record-section { flex: 1 1 auto; min-height: 0; overflow-y: auto; gap: 12px; scrollbar-gutter: stable; }
+.record-detail-page .record-section[hidden] { display: none; }
+.record-detail-page .panel { padding: 16px 18px; }
+.record-detail-page .panel__header { margin-bottom: 12px; }
+.record-detail-page .detail-fields { gap: 14px 18px; }
+.record-detail-page .detail-label { margin-bottom: 3px; }
+.record-detail-page .detail-fields strong { line-height: 1.4; }
+.record-detail-page .record-note-empty { padding: 11px 13px; }
+.record-detail-page .status-panel > p { margin-bottom: 12px; }
+.record-detail-page .record-progress li { padding-bottom: 14px; }
 @media (max-width: 1100px) {
+  .dashboard-page--doctor .dashboard-grid--doctor { grid-template-columns: minmax(0, 1fr); }
+  .workspace--doctor-dashboard .page-content,
+  .workspace--doctor-records .page-content,
+  .workspace--doctor-patients .page-content { overflow-y: auto; }
+  .dashboard-page--doctor, .workspace--doctor-records .records-page,
+  .workspace--doctor-patients .patients-page { height: auto; min-height: 100%; }
+  .workspace--doctor-records .records-panel .data-table-wrap { overflow-y: visible; }
+  .workspace--record-detail .page-content { overflow-y: auto; }
+  .record-detail-page { height: auto; min-height: 100%; }
   .record-detail-page .detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .record-detail-page .detail-side-column { padding-top: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .record-detail-page .detail-side-column { padding-top: 0; overflow: visible; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .record-detail-page .record-section { overflow: visible; }
 }
 @media (max-width: 600px) {
   .record-identity { padding: 4px 0 14px; gap: 10px; }

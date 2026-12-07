@@ -1,4 +1,4 @@
-import { apiRequest, unwrapEnvelope } from '@/lib/api/client';
+import { ApiError, apiRequest, unwrapEnvelope } from '@/lib/api/client';
 import type { Session } from '@/features/auth/auth-types';
 
 export type RecordStatus = 'pending' | 'in_progress' | 'completed';
@@ -49,7 +49,10 @@ export async function listMedicalRecords(session: Session, options: {
 export async function getMedicalRecord(session: Session, id: number, includeSummary = true) {
   const [recordResponse, summaryResponse] = await Promise.all([
     apiRequest(`/medical_records/${id}`, { token: session.token }),
-    includeSummary ? apiRequest(`/medical_records/${id}/summary`, { token: session.token }) : Promise.resolve({ data: null }),
+    includeSummary ? apiRequest(`/medical_records/${id}/summary`, { token: session.token }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) throw error;
+      return { data: null };
+    }) : Promise.resolve({ data: null }),
   ]);
   return {
     record: unwrapEnvelope<MedicalRecordDetail>(recordResponse),

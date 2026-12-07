@@ -11,7 +11,6 @@ import {
 
 import { FeatureCard } from '@/components/feature-card';
 import { fontSizes, palette, typography } from '@/constants/typography';
-import { roleLabels } from '@/features/auth/roles';
 import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
 import { DoctorHome } from '@/features/doctor/doctor-home';
 import {
@@ -30,7 +29,7 @@ export default function HomeScreen() {
 
   const quickSlugs =
     role === 'patient'
-      ? ['create-medical-record', 'my-medical-records', 'uas7']
+      ? ['my-medical-records', 'my-results', 'uas7', 'create-medical-record']
       : role === 'admin'
         ? ['admin-users', 'clinic-branches', 'templates', 'access-control']
         : [];
@@ -38,6 +37,7 @@ export default function HomeScreen() {
   const quickFeatures = quickSlugs
     .map(getFeatureRoute)
     .filter((item): item is NonNullable<typeof item> => item !== undefined && canOpenFeature(session, item.slug));
+  const primaryFeature = quickFeatures[0];
 
   if (!session) {
     return <View style={styles.empty} />;
@@ -64,54 +64,51 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heading}>
-        <Text style={styles.eyebrow}>KHÔNG GIAN LÀM VIỆC</Text>
+        <Text style={styles.eyebrow}>{isAdmin ? 'QUẢN TRỊ HỆ THỐNG' : 'SỨC KHỎE CỦA BẠN'}</Text>
 
         <Text style={styles.greeting}>
           Xin chào, {firstName}!
         </Text>
 
         <Text style={styles.subtitle}>
-          {role ? roleLabels[role] : 'Tài khoản'} · Chúc bạn một ngày làm việc hiệu quả.
+          {isAdmin ? 'Các công cụ quản lý bạn được phép sử dụng.' : 'Chọn việc bạn muốn thực hiện hôm nay.'}
         </Text>
       </View>
 
-      <View style={styles.hero}>
+      {primaryFeature ? <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${primaryFeature.title}. ${primaryFeature.description}`}
+        onPress={() => router.push({ pathname: '/feature/[slug]', params: { slug: primaryFeature.slug } })}
+        style={({ pressed }) => [styles.hero, pressed && styles.pressed]}
+      >
         <View style={styles.heroCircle} />
-        <View style={styles.heroCircleSmall} />
 
         <View style={styles.heroTop}>
-          <Text style={styles.heroEyebrow}>MAY DAY HEALTHCARE</Text>
-
-          <View style={styles.heroIcon}>
-            <Text style={styles.heroIconText}>✚</Text>
-          </View>
+          <Text style={styles.heroEyebrow}>{isAdmin ? 'QUẢN LÝ NHANH' : 'HỒ SƠ CỦA BẠN'}</Text>
         </View>
 
         <Text style={styles.heroTitle}>
-          {isAdmin
-            ? 'Chăm sóc tốt hơn,\nbắt đầu từ đây.'
-            : 'Theo dõi sức khỏe\ntừng ngày.'}
+          {primaryFeature.title}
         </Text>
 
         <Text style={styles.heroDescription}>
-          {isAdmin
-            ? 'Quản lý hệ thống và theo dõi quy trình chăm sóc sức khỏe trong cùng một không gian.'
-            : 'Các chức năng giúp bạn theo dõi sức khỏe và quá trình điều trị một cách thuận tiện.'}
+          {primaryFeature.description}
         </Text>
-      </View>
+        <View style={styles.heroAction}><Text style={styles.heroActionText}>Mở {primaryFeature.title.toLowerCase()}</Text><Text style={styles.heroActionArrow}>›</Text></View>
+      </Pressable> : null}
 
-      {quickFeatures.length > 0 ? (
+      {quickFeatures.length > 1 ? (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeadingCopy}>
               <Text style={styles.sectionTitle}>
-                {isAdmin ? 'Quản lý nhanh' : 'Chức năng của bạn'}
+                {isAdmin ? 'Khu vực quản lý' : 'Việc bạn có thể làm tiếp'}
               </Text>
 
               <Text style={styles.sectionSubtitle}>
                 {isAdmin
-                  ? 'Các khu vực quản lý được cấp quyền'
-                  : 'Truy cập nhanh các chức năng thường dùng'}
+                  ? 'Chọn công việc cần xử lý'
+                  : 'Hồ sơ và công cụ theo dõi của bạn'}
               </Text>
             </View>
 
@@ -121,17 +118,15 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.featureList}>
-            {quickFeatures.map((feature, index) => (
+            {quickFeatures.slice(1).map((feature) => (
               <FeatureCard
                 feature={feature}
-                index={index}
                 key={feature.slug}
-                prominent={index === 0}
               />
             ))}
           </View>
         </View>
-      ) : (
+      ) : !primaryFeature ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/account')}
@@ -156,19 +151,8 @@ export default function HomeScreen() {
 
           <Text style={styles.accountArrow}>›</Text>
         </Pressable>
-      )}
+      ) : null}
 
-      <View style={styles.footer}>
-        <View style={styles.footerDivider} />
-
-        <Text style={styles.footerText}>
-          MAY DAY HEALTHCARE SYSTEM
-        </Text>
-
-        <Text style={styles.footerCopyright}>
-          © 2026 Bệnh viện Da Liễu Trung Ương
-        </Text>
-      </View>
     </ScrollView>
   );
 }
@@ -188,8 +172,8 @@ const styles = StyleSheet.create({
     maxWidth: 820,
     alignSelf: 'center',
     paddingHorizontal: 22,
-    paddingTop: 28,
-    paddingBottom: 42,
+    paddingTop: 22,
+    paddingBottom: 48,
   },
   contentWide: {
     maxWidth: 1080,
@@ -220,11 +204,11 @@ const styles = StyleSheet.create({
   hero: {
     overflow: 'hidden',
     position: 'relative',
-    marginTop: 26,
+    marginTop: 24,
     borderRadius: 22,
     backgroundColor: palette.primary,
-    paddingHorizontal: 25,
-    paddingVertical: 27,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
     shadowColor: palette.primary,
     shadowOffset: { width: 0, height: 7 },
     shadowOpacity: 0.15,
@@ -241,16 +225,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.16)',
     borderRadius: 100,
   },
-  heroCircleSmall: {
-    position: 'absolute',
-    width: 100,
-    height: 100,
-    right: 40,
-    bottom: -75,
-    borderWidth: 16,
-    borderColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 100,
-  },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -262,36 +236,39 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     letterSpacing: 1.1,
   },
-  heroIcon: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  heroIconText: {
-    color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '800',
-  },
   heroTitle: {
     marginTop: 18,
     color: '#FFFFFF',
     fontFamily: typography.extraBold,
-    fontSize: 26,
-    lineHeight: 36,
+    fontSize: 24,
+    lineHeight: 33,
   },
   heroDescription: {
     maxWidth: 560,
     marginTop: 11,
     color: '#F0FAFF',
     fontFamily: typography.regular,
-    fontSize: fontSizes.sm,
+    fontSize: fontSizes.base,
     lineHeight: 22,
   },
+  heroAction: {
+    minHeight: 46,
+    marginTop: 21,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    backgroundColor: palette.surface,
+    paddingHorizontal: 16,
+  },
+  heroActionText: {
+    color: palette.primaryDark,
+    fontFamily: typography.bold,
+    fontSize: fontSizes.base,
+  },
+  heroActionArrow: { color: palette.primaryDark, fontSize: 24 },
   section: {
-    marginTop: 32,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -377,29 +354,6 @@ const styles = StyleSheet.create({
   accountArrow: {
     color: palette.primary,
     fontSize: 24,
-  },
-  footer: {
-    marginTop: 38,
-    paddingTop: 18,
-    alignItems: 'center',
-  },
-  footerDivider: {
-    width: '100%',
-    height: 1,
-    marginBottom: 16,
-    backgroundColor: palette.border,
-  },
-  footerText: {
-    color: palette.muted,
-    fontFamily: typography.medium,
-    fontSize: fontSizes.xs,
-  },
-  footerCopyright: {
-    marginTop: 6,
-    color: '#9AAEBB',
-    fontFamily: typography.regular,
-    fontSize: fontSizes.xs,
-    textAlign: 'center',
   },
   pressed: {
     opacity: 0.78,

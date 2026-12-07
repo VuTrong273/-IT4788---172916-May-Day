@@ -40,7 +40,7 @@ test('opens the latest visit, switches to prescriptions and preserves read-only 
   await waitFor(() => expect(screen.getByText('clinical:2:lab:false')).toBeTruthy());
   await fireEvent.press(screen.getByText('Đơn thuốc'));
   await waitFor(() => expect(screen.getByText('clinical:2:prescription:false')).toBeTruthy());
-  await fireEvent.press(screen.getByText('#1'));
+  await fireEvent.press(screen.getByText('Bệnh án #1'));
   await waitFor(() => expect(screen.getByText('clinical:1:prescription:false')).toBeTruthy());
   expect(screen.getByText('Tái khám theo hẹn')).toBeTruthy();
 }, 15000);

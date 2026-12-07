@@ -126,7 +126,7 @@ export function PatientsPage() {
           listPath={`/doctor/patients/search?${query}`}
           fields={[]}
           paginated
-          pageSize={5}
+          pageSize={4}
           canCreate={false}
           canEdit={false}
           canDelete={false}

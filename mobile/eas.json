@@ -4,12 +4,12 @@
     "ios-simulator": {
       "distribution": "internal",
       "ios": { "simulator": true },
-      "env": { "EXPO_PUBLIC_API_URL": "http://10.171.48.175:3000/api/v1" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://mayday.comviser.com/api/v1" }
     },
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "http://10.171.48.175:3000/api/v1" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://mayday.comviser.com/api/v1" }
     }
   }
 }

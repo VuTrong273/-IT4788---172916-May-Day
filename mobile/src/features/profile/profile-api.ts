@@ -22,6 +22,9 @@ export type Profile = {
   next_of_kin_name?: string | null;
   next_of_kin_phone?: string | null;
   first_visit?: string | null;
+  branch_id?: number | null;
+  department_id?: number | null;
+  room_id?: number | null;
 };
 
 export type ProfileChanges = Partial<

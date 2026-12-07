@@ -58,6 +58,7 @@
   },
   "scripts": {
     "start": "node ./scripts/start-connected.cjs --go",
+    "start:tunnel": "expo start --tunnel --go --clear",
     "start:expo": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "node ./scripts/start-connected.cjs --android",

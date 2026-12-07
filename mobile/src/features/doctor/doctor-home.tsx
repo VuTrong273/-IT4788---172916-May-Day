@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -45,6 +46,8 @@ type Props = {
 };
 
 export function DoctorHome({ fullName }: Props) {
+  const { width } = useWindowDimensions();
+  const compactWorkflow = width < 600;
   const session = useAuthenticatedSession();
   const firstName =
     fullName.trim().split(/\s+/).at(-1) || fullName;
@@ -59,25 +62,23 @@ export function DoctorHome({ fullName }: Props) {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Greeting */}
         <View>
-          <Text style={styles.eyebrow}>KHÔNG GIAN BÁC SĨ</Text>
+          <Text style={styles.eyebrow}>TỔNG QUAN CÔNG VIỆC</Text>
           <Text style={styles.greeting}>Chào bác sĩ {firstName}</Text>
           <Text style={styles.subtitle}>
-            Các công việc khám bệnh được sắp theo đúng luồng xử lý.
+            Chọn công việc cần xử lý hôm nay.
           </Text>
         </View>
 
-        {/* Pending records */}
         {canOpenFeature(session, 'pending-records') ? <View style={styles.hero}>
           <View style={styles.heroDecoration} />
 
-          <Text style={styles.heroEyebrow}>BẮT ĐẦU CÔNG VIỆC</Text>
+          <Text style={styles.heroEyebrow}>ƯU TIÊN TIẾP THEO</Text>
           <Text style={styles.heroTitle}>
             Bệnh án đang chờ tiếp nhận
           </Text>
           <Text style={styles.heroDescription}>
-            Xem thông tin bệnh nhân gửi lên, sau đó tiếp nhận và xử lý bệnh án.
+            Xem hồ sơ mới và tiếp nhận bệnh án cần xử lý.
           </Text>
 
           <Pressable
@@ -98,9 +99,8 @@ export function DoctorHome({ fullName }: Props) {
           </Pressable>
         </View> : null}
 
-        {/* Quick features */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Lối vào nhanh</Text>
+          <Text style={styles.sectionTitle}>Công việc của bác sĩ</Text>
 
           <View style={styles.featureList}>
             {quickFeatures.map((feature, index) => (
@@ -113,17 +113,17 @@ export function DoctorHome({ fullName }: Props) {
           </View>
         </View>
 
-        {/* Workflow */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quy trình xử lý</Text>
 
-          <View style={styles.workflowCard}>
+          <View style={[styles.workflowCard, compactWorkflow && styles.workflowCardCompact]}>
             {workflow.map((item, index) => (
               <View
                 key={item.step}
                 style={[
                   styles.workflowRow,
-                  index !== workflow.length - 1 && styles.workflowDivider,
+                  compactWorkflow && styles.workflowRowCompact,
+                  index !== workflow.length - 1 && (compactWorkflow ? styles.workflowDividerCompact : styles.workflowDivider),
                 ]}
               >
                 <View style={styles.stepBadge}>
@@ -132,6 +132,7 @@ export function DoctorHome({ fullName }: Props) {
 
                 <View style={styles.workflowCopy}>
                   <Text style={styles.workflowTitle}>{item.title}</Text>
+                  <Text style={styles.workflowDetail}>{item.detail}</Text>
                 </View>
               </View>
             ))}
@@ -255,15 +256,29 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     paddingHorizontal: 10,
   },
+  workflowCardCompact: {
+    flexDirection: 'column',
+    paddingHorizontal: 16,
+  },
   workflowRow: {
     flex: 1,
     alignItems: 'center',
     gap: 8,
     paddingVertical: 14,
   },
+  workflowRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+    paddingVertical: 18,
+  },
   workflowDivider: {
     borderRightWidth: 1,
     borderRightColor: appColors.border,
+  },
+  workflowDividerCompact: {
+    borderBottomWidth: 1,
+    borderBottomColor: appColors.border,
   },
   stepBadge: {
     width: 36,
@@ -284,8 +299,7 @@ const styles = StyleSheet.create({
   workflowTitle: {
     color: appColors.ink,
     fontFamily: typography.bold,
-    fontSize: fontSizes.sm,
-    textAlign: 'center',
+    fontSize: fontSizes.base,
   },
   workflowDetail: {
     marginTop: 5,

@@ -6,6 +6,7 @@ import {
 } from 'axios';
 import { invalidateAccess, knownAccess } from '@/features/auth/access-events';
 import { hasEndpoint } from '@/features/auth/permissions';
+import { readServerAddress, writeServerAddress } from './server-address';
 
 export const API_TIMEOUT_MS = 10_000;
 
@@ -100,7 +101,7 @@ export function normalizeApiBaseUrl(value: string | undefined): string | undefin
   return url.toString().replace(/\/+$/, '');
 }
 
-const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL;
+const configuredApiUrl = readServerAddress() ?? process.env.EXPO_PUBLIC_API_URL;
 let apiUrl: string | undefined;
 let apiConfigurationProblem = false;
 try {
@@ -117,6 +118,16 @@ export const apiClient = create({
   timeout: API_TIMEOUT_MS,
   headers: { Accept: 'application/json' },
 });
+
+export function setApiBaseUrl(value: string): string {
+  const next = normalizeApiBaseUrl(value);
+  if (!next) throw new Error('Vui lòng nhập địa chỉ máy chủ.');
+  writeServerAddress(next);
+  apiUrl = next;
+  apiConfigurationProblem = false;
+  apiClient.defaults.baseURL = next;
+  return next;
+}
 
 export function toApiRequestError(
   error: unknown,
@@ -174,7 +185,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const operation = operationFor(config);
   const access = accessToken ? knownAccess(accessToken) : undefined;
-  if (access && config.url !== '/auth/access' && !hasEndpoint(access.endpoints, config.method ?? 'GET', config.url ?? '/', access.routes)) {
+  if (access && config.url !== '/auth/access' && config.url !== '/profile/avatar' && !hasEndpoint(access.endpoints, config.method ?? 'GET', config.url ?? '/', access.routes)) {
     throw new ApiRequestError({ kind:'api', operation, status:403, apiCode:'3101', message:'Bạn chưa được cấp quyền thực hiện thao tác này.' });
   }
   if (apiConfigurationProblem) {

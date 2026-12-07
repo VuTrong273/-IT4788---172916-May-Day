@@ -61,22 +61,81 @@ export function validatePatientSearch(criteria: DoctorPatientSearch): string | n
     : 'Nhập họ tên hoặc số điện thoại để tìm kiếm.';
 }
 
-export function validateCreatePatient(input: CreateDoctorPatient): string | null {
-  if (!input.full_name.trim()) return 'Vui lòng nhập họ tên bệnh nhân.';
+export type CreatePatientFieldErrors = Partial<Record<keyof CreateDoctorPatient, string>>;
+
+const optionalTextLimits = {
+  career: 150,
+  ethnic: 50,
+  hamlet_address: 150,
+  commune_address: 150,
+  city_address: 150,
+  work_place: 255,
+  health_insurance_number: 30,
+  next_of_kin_name: 150,
+  next_of_kin_phone: 20,
+} as const;
+
+function isCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
+}
+
+function utf8ByteLength(value: string): number {
+  try {
+    return encodeURIComponent(value).match(/%[\dA-F]{2}|./g)?.length ?? 0;
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}
+
+export function validateCreatePatientFields(input: CreateDoctorPatient): CreatePatientFieldErrors {
+  const errors: CreatePatientFieldErrors = {};
+  if (!input.full_name.trim()) errors.full_name = 'Vui lòng nhập họ tên bệnh nhân.';
+  else if (input.full_name.trim().length > 150) errors.full_name = 'Họ tên tối đa 150 ký tự.';
+
   if (!/^(03|05|07|08|09)\d{8}$/.test(input.phone.trim())) {
-    return 'Số điện thoại cần có 10 số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.';
+    errors.phone = 'Số điện thoại cần có 10 số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.';
   }
-  if (input.password.length < 6) return 'Mật khẩu cần có ít nhất 6 ký tự.';
-  if (input.year_of_birth !== undefined && !Number.isInteger(input.year_of_birth)) {
-    return 'Năm sinh cần là số nguyên.';
+
+  if (input.password.length < 6) errors.password = 'Mật khẩu cần có ít nhất 6 ký tự.';
+  else if (utf8ByteLength(input.password) > 72) {
+    errors.password = 'Mật khẩu tối đa 72 byte. Hãy rút ngắn mật khẩu.';
   }
-  if (
-    input.health_insurance_validate &&
-    !/^\d{4}-\d{2}-\d{2}$/.test(input.health_insurance_validate)
-  ) {
-    return 'Hạn thẻ BHYT cần theo định dạng YYYY-MM-DD.';
+
+  if (input.year_of_birth !== undefined &&
+    (!Number.isInteger(input.year_of_birth) || input.year_of_birth < 1900 || input.year_of_birth > new Date().getFullYear())) {
+    errors.year_of_birth = `Năm sinh phải từ 1900 đến ${new Date().getFullYear()}.`;
   }
-  return null;
+
+  if (input.health_insurance_validate && !isCalendarDate(input.health_insurance_validate.trim())) {
+    errors.health_insurance_validate = /^\d{4}-\d{2}-\d{2}$/.test(input.health_insurance_validate.trim())
+      ? 'Ngày không tồn tại. Kiểm tra lại ngày và tháng (ví dụ tháng 2 không có ngày 30).'
+      : 'Nhập đủ ngày/tháng/năm theo dạng DD/MM/YYYY, ví dụ 31/12/2027.';
+  }
+
+  if (input.next_of_kin_phone?.trim()) {
+    const phone = input.next_of_kin_phone.trim();
+    const digits = phone.replace(/\D/g, '');
+    if (!/^[+()\d\s-]+$/.test(phone) || digits.length < 9 || digits.length > 15) {
+      errors.next_of_kin_phone = 'Nhập số liên hệ gồm 9–15 chữ số, có thể dùng dấu +, khoảng trắng hoặc dấu gạch ngang.';
+    }
+  }
+
+  for (const [key, limit] of Object.entries(optionalTextLimits) as [keyof typeof optionalTextLimits, number][]) {
+    if (input[key] && input[key]!.trim().length > limit) {
+      errors[key] = `Tối đa ${limit} ký tự.`;
+    }
+  }
+  return errors;
+}
+
+export function validateCreatePatient(input: CreateDoctorPatient): string | null {
+  return Object.values(validateCreatePatientFields(input))[0] ?? null;
 }
 
 export const doctorPatientsApi = {

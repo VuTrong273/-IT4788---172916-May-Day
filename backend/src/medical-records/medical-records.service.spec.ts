@@ -28,7 +28,19 @@ describe('MedicalRecordsService', () => {
   it('limits the doctor list to pending records and their own assignments', async () => {
     list.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
     await service.list(doctor, { status: 'pending' });
-    expect(list).toHaveBeenCalledWith({ page: 1, limit: 20, status: 'pending', patientId: undefined, doctorId: 3 });
+    expect(list).toHaveBeenCalledWith({ page: 1, limit: 20, status: 'pending', patientId: undefined, patientName: undefined, patientPhone: undefined, doctorId: 3 });
+  });
+
+  it('passes patient name and phone filters to the paginated list', async () => {
+    list.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
+    await service.list(doctor, { status: 'pending', full_name: ' Nguyễn ', phone: '0912' });
+    expect(list).toHaveBeenCalledWith({ page: 1, limit: 20, status: 'pending', patientId: undefined, patientName: 'Nguyễn', patientPhone: '0912', doctorId: 3 });
+  });
+
+  it('rejects invalid patient search filters', async () => {
+    await expect(service.list(doctor, { phone: '09x' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.list(doctor, { full_name: 'A' })).rejects.toMatchObject({ status: 400 });
+    expect(list).not.toHaveBeenCalled();
   });
 
   it('does not expose another doctor assigned record', async () => {

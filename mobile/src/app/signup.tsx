@@ -104,7 +104,6 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {/* Background giống màn hình đăng nhập */}
       <View style={styles.authRoot}>
         <Image
           source={require('../../assets/images/login-background.jpg')}
@@ -123,9 +122,7 @@ export default function SignupScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Header: Mobile chỉ hiển thị MAYDAY */}
             <View style={styles.header}>
-              {/* Logo MAYDAY */}
               <View style={styles.brandRow}>
                 <View style={styles.brandMark}>
                   <Text style={styles.brandMarkText}>+</Text>
@@ -139,7 +136,6 @@ export default function SignupScreen() {
                 </View>
               </View>
 
-              {/* Thông tin bệnh viện: chỉ hiện khi đủ chiều rộng */}
               {showHospitalInfo && (
                 <View style={styles.hospitalHeader}>
                   <View style={styles.hospitalNameRow}>
@@ -168,7 +164,6 @@ export default function SignupScreen() {
                 </View>
               )}
 
-              {/* Badge */}
               <View style={styles.roleBadge}>
                 <Text style={styles.roleBadgeText}>
                   CỔNG BỆNH NHÂN
@@ -178,7 +173,6 @@ export default function SignupScreen() {
 
             <View style={styles.headerDivider} />
 
-            {/* Signup card */}
             <View style={styles.loginCard}>
               <View style={styles.cardHeading}>
                 <Text style={styles.title}>ĐĂNG KÝ</Text>
@@ -188,7 +182,6 @@ export default function SignupScreen() {
               </View>
 
               <View style={styles.authForm}>
-                {/* Họ và tên */}
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>Họ và tên</Text>
                   <TextInput
@@ -202,7 +195,6 @@ export default function SignupScreen() {
                   />
                 </View>
 
-                {/* Số điện thoại */}
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>Số điện thoại</Text>
                   <TextInput
@@ -217,7 +209,6 @@ export default function SignupScreen() {
                   />
                 </View>
 
-                {/* Giới tính */}
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>
                     Giới tính (không bắt buộc)
@@ -259,7 +250,6 @@ export default function SignupScreen() {
                   </View>
                 </View>
 
-                {/* Năm sinh */}
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>
                     Năm sinh (không bắt buộc)
@@ -276,7 +266,6 @@ export default function SignupScreen() {
                   />
                 </View>
 
-                {/* Mật khẩu */}
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>Mật khẩu</Text>
                   <TextInput
@@ -291,7 +280,6 @@ export default function SignupScreen() {
                   />
                 </View>
 
-                {/* Nhập lại mật khẩu */}
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>
                     Nhập lại mật khẩu
@@ -316,7 +304,6 @@ export default function SignupScreen() {
                   </View>
                 ) : null}
 
-                {/* Nút đăng ký */}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ disabled: isSubmitting }}
@@ -332,7 +319,6 @@ export default function SignupScreen() {
                   </Text>
                 </Pressable>
 
-                {/* Quay lại đăng nhập */}
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.replace('/login?role=patient')}
@@ -345,7 +331,6 @@ export default function SignupScreen() {
               </View>
             </View>
 
-            {/* Footer */}
             <View style={styles.footer}>
               <View style={styles.footerDivider} />
               <Text style={styles.footerText}>© 2026 MAYDAY</Text>

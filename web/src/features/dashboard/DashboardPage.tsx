@@ -15,12 +15,23 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
+function RecordPreview({ record }: { record: MedicalRecord }) {
+  return <Link className="record-preview" to={`/app/records/${record.medical_record_id}`}>
+    <span className="record-preview__icon"><Icon name="records" size={18} /></span>
+    <span className="record-preview__copy"><strong>Bệnh án #{record.medical_record_id}</strong><small>Bệnh nhân #{record.patient_id} · Mẫu {record.template_id}</small></span>
+    <span className="record-preview__date">{formatDate(record.created_at)}</span>
+    <Icon name="chevron" size={16} className="record-preview__arrow" />
+  </Link>;
+}
+
 export function DashboardPage() {
   const { session, can } = useAuth();
   const [pendingCount, setPendingCount] = useState(0);
   const [activeCount, setActiveCount] = useState(0);
   const [completedCount, setCompletedCount] = useState(0);
   const [recent, setRecent] = useState<MedicalRecord[]>([]);
+  const [pendingRecords, setPendingRecords] = useState<MedicalRecord[]>([]);
+  const [activeRecords, setActiveRecords] = useState<MedicalRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const role = session ? roleFromId(session.user) : null;
@@ -39,15 +50,17 @@ export function DashboardPage() {
       setPendingCount(pending.total);
       setActiveCount(active.total);
       setCompletedCount(completed.total);
+      setPendingRecords(pending.data);
+      setActiveRecords(active.data);
       setRecent([...pending.data, ...active.data]
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 6));
+        .slice(0, role === 'doctor' ? 4 : 6));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể tải dữ liệu tổng quan.');
     } finally {
       setLoading(false);
     }
-  }, [session, can]);
+  }, [session, can, role]);
 
   useEffect(() => { void load(); }, [load]);
   if (!can('GET', '/medical_records/all')) return <PageHeader eyebrow="KHÔNG GIAN LÀM VIỆC" title={`Xin chào, ${firstName}`} description="Chọn chức năng được cấp quyền trong menu. Liên hệ quản trị viên nếu cần bổ sung quyền." />;
@@ -60,20 +73,27 @@ export function DashboardPage() {
   ];
 
   return (
-    <>
-      <PageHeader eyebrow="TỔNG QUAN" title={`Xin chào, ${firstName}`} description="Theo dõi công việc và tình hình bệnh án tại May Day." actions={<Button variant="secondary" icon={<Icon name="refresh" size={16} />} onClick={() => void load()}>Làm mới</Button>} />
-      <div className="dashboard-banner">
+    <div className={role === 'doctor' ? 'dashboard-page dashboard-page--doctor' : 'dashboard-page'}>
+      <PageHeader eyebrow="TỔNG QUAN" title={role === 'doctor' ? 'Tổng quan khám bệnh' : `Xin chào, ${firstName}`} description={role === 'doctor' ? `Bác sĩ ${session?.user.full_name ?? ''} · Hồ sơ cần xử lý` : 'Theo dõi công việc và tình hình bệnh án tại May Day.'} actions={<Button variant="secondary" disabled={loading} icon={<Icon name="refresh" size={16} />} onClick={() => void load()}>Làm mới</Button>} />
+      {role !== 'doctor' ? <div className="dashboard-banner">
         <div className="dashboard-banner__copy"><span className="dashboard-banner__eyebrow">MAY DAY · KHÔNG GIAN Y TẾ</span><h2>Chăm sóc tốt hơn, bắt đầu từ đây.</h2><p>{role === 'admin' ? 'Quản lý hệ thống và theo dõi quy trình chăm sóc trên cùng một không gian.' : 'Các bệnh án được sắp xếp theo trạng thái để bạn dễ dàng tiếp tục công việc.'}</p><Link to="/app/records" className="banner-link">Mở danh sách bệnh án <Icon name="arrow" size={16} /></Link></div>
         <div className="dashboard-banner__art" aria-hidden="true"><div className="banner-orbit banner-orbit--outer" /><div className="banner-orbit banner-orbit--inner" /><div className="banner-cross"><span /><span /></div><div className="banner-caption"><Icon name="activity" size={16} /> Sức khỏe là ưu tiên</div></div>
-      </div>
+      </div> : null}
 
-      <div className="section-heading"><div><h2>Tình hình bệnh án</h2><p>Số liệu cập nhật trực tiếp từ hệ thống.</p></div><span className="live-label"><span />{loading ? 'Đang tải' : error ? 'Lỗi kết nối' : 'Đã cập nhật'}</span></div>
+      <div className="section-heading"><div><h2>{role === 'doctor' ? 'Hồ sơ theo trạng thái' : 'Tình hình bệnh án'}</h2><p>{role === 'doctor' ? 'Chọn một hồ sơ bên dưới để tiếp tục công việc.' : 'Số liệu cập nhật trực tiếp từ hệ thống.'}</p></div><span className="live-label"><span />{loading ? 'Đang tải' : error ? 'Lỗi kết nối' : 'Đã cập nhật'}</span></div>
       {error ? <div className="form-alert page-alert" role="alert"><Icon name="alert" size={18} />{error}</div> : null}
       <div className="stat-grid">
-        {statCards.map((item) => <article className="stat-card" key={item.label}><div className={`stat-card__icon stat-card__icon--${item.tone}`}><Icon name={item.icon} size={19} /></div><span className="stat-card__label">{item.label}</span><strong className="stat-card__value">{loading ? <span className="value-skeleton" /> : item.value.toLocaleString('vi-VN')}</strong><span className="stat-card__note">{item.note}</span></article>)}
+        {(role === 'doctor' ? statCards.slice(0, 3) : statCards).map((item) => <article className="stat-card" key={item.label}><div className={`stat-card__icon stat-card__icon--${item.tone}`}><Icon name={item.icon} size={19} /></div><span className="stat-card__label">{item.label}</span><strong className="stat-card__value">{loading ? <span className="value-skeleton" /> : item.value.toLocaleString('vi-VN')}</strong><span className="stat-card__note">{item.note}</span></article>)}
       </div>
 
-      <div className="dashboard-grid">
+      {role === 'doctor' ? <div className="dashboard-grid dashboard-grid--doctor">
+        <Panel title="Chờ tiếp nhận" action={<Link className="panel-link" to="/app/records?status=pending">Xem danh sách <Icon name="arrow" size={15} /></Link>}>
+          {error ? <EmptyState icon="alert" title="Không tải được bệnh án" description={error} action={<Button size="small" variant="secondary" onClick={() => void load()}>Thử lại</Button>} /> : loading ? <div className="table-loading"><span /><span /><span /></div> : pendingRecords.length ? <div className="record-preview-list">{pendingRecords.map((record) => <RecordPreview record={record} key={record.medical_record_id} />)}</div> : <EmptyState icon="records" title="Không có hồ sơ chờ" description="Bệnh án mới sẽ xuất hiện tại đây." />}
+        </Panel>
+        <Panel title="Đang khám" action={<Link className="panel-link" to="/app/records?status=in_progress">Xem danh sách <Icon name="arrow" size={15} /></Link>}>
+          {error ? <EmptyState icon="alert" title="Không tải được bệnh án" description={error} action={<Button size="small" variant="secondary" onClick={() => void load()}>Thử lại</Button>} /> : loading ? <div className="table-loading"><span /><span /><span /></div> : activeRecords.length ? <div className="record-preview-list">{activeRecords.map((record) => <RecordPreview record={record} key={record.medical_record_id} />)}</div> : <EmptyState icon="records" title="Chưa có hồ sơ đang khám" description="Hồ sơ đã tiếp nhận sẽ xuất hiện tại đây." />}
+        </Panel>
+      </div> : <div className="dashboard-grid">
         <Panel title="Bệnh án cần chú ý" action={<Link className="panel-link" to="/app/records">Xem tất cả <Icon name="arrow" size={15} /></Link>}>
           {error ? <EmptyState icon="alert" title="Chưa tải được danh sách" description="Kiểm tra kết nối backend hoặc thử tải lại." action={<Button size="small" variant="secondary" onClick={() => void load()}>Thử lại</Button>} /> : loading ? <div className="table-loading"><span /><span /><span /></div> : recent.length ? (
             <div className="record-preview-list">
@@ -89,7 +109,7 @@ export function DashboardPage() {
           </div>
           <div className="privacy-note"><Icon name="shield" size={17} /><span>Chỉ xem hồ sơ trong phạm vi quyền truy cập được cấp.</span></div>
         </Panel>
-      </div>
-    </>
+      </div>}
+    </div>
   );
 }

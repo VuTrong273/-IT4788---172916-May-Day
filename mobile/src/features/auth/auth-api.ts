@@ -67,7 +67,7 @@ function translatedFailure(error: unknown): Error {
       message = 'Mật khẩu hiện tại không đúng.';
       break;
     case '9903':
-      message = 'Không gửi được email. Hãy kiểm tra cấu hình gửi thư hoặc thử lại.';
+      message = 'Máy chủ chưa gửi được email xác minh. Vui lòng báo quản trị viên kiểm tra cấu hình gửi thư.';
       break;
     default:
       if (error.status === 401) {
@@ -110,6 +110,17 @@ async function authRequest<T extends { code?: unknown; message?: unknown }>(
     );
     return requireApiCode(response, ['1000'], `POST ${path}`);
   } catch (error) {
+    if (path === '/auth/recovery-email' && error instanceof ApiRequestError &&
+      error.apiCode === '2003' && error.message === 'Email already set or request too soon') {
+      throw new ApiRequestError({
+        kind: error.kind,
+        status: error.status,
+        apiCode: error.apiCode,
+        operation: error.operation,
+        retryable: false,
+        message: 'Email này đã được thiết lập, đã được tài khoản khác sử dụng hoặc bạn vừa yêu cầu mã. Hãy kiểm tra email và thử lại sau 1 phút.',
+      });
+    }
     throw translatedFailure(error);
   }
 }

@@ -65,7 +65,7 @@ export function FeatureCard({
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 80,
+    minHeight: 96,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     borderColor: appColors.border,
     borderRadius: 16,
     backgroundColor: appColors.surface,
-    padding: 16,
+    padding: 17,
     shadowColor: '#477C9A',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0,
@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     marginTop: 5,
     color: appColors.muted,
     fontFamily: typography.regular,
-    fontSize: fontSizes.sm,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 21,
   },
   prominentDescription: {
     color: '#EAF7FF',

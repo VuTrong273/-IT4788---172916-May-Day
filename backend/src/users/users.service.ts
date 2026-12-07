@@ -40,7 +40,7 @@ const assignmentFields = {
   department_id: int(),
   room_id: int(1, 2147483647, true),
 };
-const userSelect = `SELECT u.user_id, u.full_name, u.phone, u.gender, u.role_id, u.is_active, u.created_at, u.updated_at,
+const userSelect = `SELECT u.user_id, u.full_name, u.phone, u.gender, u.role_id, base_role(u.role_id) AS base_role, u.is_active, u.created_at, u.updated_at,
   p.year_of_birth, p.career, p.ethnic, p.hamlet_address, p.commune_address, p.city_address, p.work_place,
   p.health_insurance_number, to_char(p.health_insurance_validate, 'YYYY-MM-DD') AS health_insurance_validate,
   p.next_of_kin_name, p.next_of_kin_phone, p.first_visit, s.branch_id, s.department_id, s.room_id
@@ -102,8 +102,8 @@ export class UsersService {
           '2003',
           'Configure staff role inheritance before assigning accounts',
         );
-      if (kind === 'staff' && role.rows[0].name === 'patient')
-        fail('2003', 'Patient cannot be assigned as staff');
+      if (kind === 'staff' && role.rows[0].name !== 'doctor')
+        fail('2003', 'Only doctors can be assigned to a clinic');
       data.role_id = role.rows[0].role_id;
       const account = Object.fromEntries(
         Object.entries(data).filter(
@@ -172,6 +172,13 @@ export class UsersService {
         );
         where.push(`u.${field} = $${values.length}`);
       }
+    if (query.base_role !== undefined) {
+      const baseRole = text(query.base_role, 20);
+      if (!['doctor', 'patient', 'admin'].includes(baseRole))
+        fail('2003', 'Invalid base role');
+      values.push(baseRole);
+      where.push(`base_role(u.role_id) = $${values.length}`);
+    }
     const condition = where.length ? ` WHERE ${where.join(' AND ')}` : '';
     return this.db.transaction(async (tx) => {
       const count = await tx.query(
@@ -275,8 +282,8 @@ export class UsersService {
         [userId],
       );
       if (!user.rows[0]) fail('3007', 'User account not found', 404);
-      if (user.rows[0].name === 'patient')
-        fail('2003', 'Patient cannot be assigned as staff');
+      if (user.rows[0].name !== 'doctor')
+        fail('2003', 'Only doctors can be assigned to a clinic');
       const result = await tx.query(
         'INSERT INTO staffs(user_id, branch_id, department_id, room_id) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET branch_id = EXCLUDED.branch_id, department_id = EXCLUDED.department_id, room_id = EXCLUDED.room_id RETURNING user_id, branch_id, department_id, room_id',
         [userId, data.branch_id, data.department_id, data.room_id ?? null],

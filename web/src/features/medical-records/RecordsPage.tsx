@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Panel } from '@/components/ui/panel';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useAuth } from '@/features/auth/auth-context';
+import { roleFromId } from '@/features/auth/auth-types';
 import { listMedicalRecords, type MedicalRecord, type RecordStatus } from './medical-records-api';
 
 const tabs: { label: string; value: RecordStatus | 'all' }[] = [
@@ -20,6 +21,9 @@ const tabs: { label: string; value: RecordStatus | 'all' }[] = [
 
 export function RecordsPage() {
   const { session } = useAuth();
+  const isDoctor = !!session && roleFromId(session.user) === 'doctor';
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [fittedPageSize, setFittedPageSize] = useState(5);
   const [searchParams, setSearchParams] = useSearchParams();
   const statusValue = searchParams.get('status');
   const status: RecordStatus | 'all' = ['pending', 'in_progress', 'completed'].includes(statusValue ?? '') ? statusValue as RecordStatus : 'all';
@@ -30,7 +34,27 @@ export function RecordsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
-  const pageSize = 20;
+  const pageSize = isDoctor ? fittedPageSize : 20;
+
+  useLayoutEffect(() => {
+    const pageElement = pageRef.current;
+    if (!isDoctor || !pageElement) return;
+    const measure = () => {
+      const header = pageElement.querySelector<HTMLElement>('.page-header');
+      const panelHeading = pageElement.querySelector<HTMLElement>('.records-panel-heading');
+      const toolbar = pageElement.querySelector<HTMLElement>('.records-toolbar');
+      const tableHeading = pageElement.querySelector<HTMLElement>('.data-table thead');
+      const footer = pageElement.querySelector<HTMLElement>('.table-footer');
+      const height = (element: HTMLElement | null, fallback: number) => element?.getBoundingClientRect().height ?? fallback;
+      const available = pageElement.clientHeight - height(header, 68) - height(panelHeading, 62)
+        - height(toolbar, 62) - height(tableHeading, 44) - height(footer, 54) - 32;
+      setFittedPageSize(Math.max(3, Math.min(12, Math.floor(available / 76))));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(pageElement);
+    measure();
+    return () => observer.disconnect();
+  }, [isDoctor]);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -45,7 +69,7 @@ export function RecordsPage() {
     } finally {
       setLoading(false);
     }
-  }, [session, page, status]);
+  }, [session, page, status, pageSize]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -80,7 +104,7 @@ export function RecordsPage() {
   const maxPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="records-page">
+    <div className="records-page" ref={pageRef}>
       <PageHeader eyebrow="QUẢN LÝ KHÁM BỆNH" title="Bệnh án" description="Tra cứu hồ sơ và theo dõi tiến trình khám bệnh." actions={<Button variant="secondary" disabled={loading} icon={<Icon name="refresh" size={16} />} onClick={() => void load()}>{loading ? 'Đang tải…' : 'Làm mới'}</Button>} />
       <Panel className="records-panel">
         <div className="records-panel-heading"><div><span className="records-heading-icon"><Icon name="clipboard" size={21} /></span><h2>Danh sách bệnh án</h2><span className="records-total">{loading ? '…' : total.toLocaleString('vi-VN')} hồ sơ</span></div><span className="records-scope"><Icon name="shield" size={14} />Theo quyền truy cập của bạn</span></div>

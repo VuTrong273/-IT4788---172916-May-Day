@@ -10,10 +10,12 @@ import {
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { apiUrl, setApiBaseUrl } from '@/api/client';
 import { FormTextInput } from '@/features/auth/components/form-text-input';
 import { authApi, shouldClearAuthSecrets } from '@/features/auth/auth-api';
 import {
@@ -50,6 +52,8 @@ export default function LoginScreen() {
     params.session_expired === '1' || params.session_cleanup_failed === '1',
   );
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [showServerAddress, setShowServerAddress] = useState(false);
+  const [serverAddress, setServerAddress] = useState(apiUrl ?? '');
 
   const {
     control,
@@ -115,9 +119,7 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Brand header */}
           <View style={styles.header}>
-            {/* Logo MAYDAY */}
             <View style={styles.brandRow}>
               <View style={styles.brandMark}>
                 <Text style={styles.brandMarkText}>+</Text>
@@ -131,7 +133,6 @@ export default function LoginScreen() {
               </View>
             </View>
 
-            {/* Thông tin bệnh viện: chỉ hiện khi đủ chiều rộng */}
             {showHospitalInfo && (
               <View style={styles.hospitalHeader}>
                 <View style={styles.hospitalNameRow}>
@@ -160,7 +161,6 @@ export default function LoginScreen() {
               </View>
             )}
 
-            {/* Badge */}
             <View style={styles.roleBadge}>
               <Text style={styles.roleBadgeText}>
                 CỔNG ĐĂNG NHẬP
@@ -170,7 +170,6 @@ export default function LoginScreen() {
 
           <View style={styles.headerDivider} />
 
-          {/* Login card */}
           <View style={styles.loginCard}>
             <View style={styles.cardHeading}>
               <Text style={styles.title}>ĐĂNG NHẬP</Text>
@@ -180,6 +179,46 @@ export default function LoginScreen() {
             </View>
 
             <View style={styles.form}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showServerAddress }}
+                onPress={() => setShowServerAddress((visible) => !visible)}
+                style={styles.serverAddressTrigger}
+              >
+                <Text style={styles.serverAddressLink}>Cài đặt địa chỉ máy chủ</Text>
+              </Pressable>
+              {showServerAddress ? (
+                <View style={styles.serverAddressBox}>
+                  <TextInput
+                    accessibilityLabel="Địa chỉ máy chủ"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    onChangeText={setServerAddress}
+                    placeholder="https://mayday.comviser.com"
+                    placeholderTextColor="#8499A8"
+                    style={styles.serverAddressInput}
+                    value={serverAddress}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      try {
+                        setServerAddress(setApiBaseUrl(serverAddress));
+                        setSubmitError(false);
+                        setSubmitMessage('Đã lưu địa chỉ máy chủ.');
+                        setShowServerAddress(false);
+                      } catch (error) {
+                        setSubmitError(true);
+                        setSubmitMessage(error instanceof Error ? error.message : 'Không thể lưu địa chỉ máy chủ.');
+                      }
+                    }}
+                    style={styles.serverAddressSave}
+                  >
+                    <Text style={styles.serverAddressSaveText}>Lưu địa chỉ</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               <FormTextInput
                 autoComplete="tel"
                 control={control}
@@ -260,7 +299,7 @@ export default function LoginScreen() {
                 ]}
               >
                 <Text style={styles.loginButtonText}>
-                  {isSubmitting ? 'ĐANG ĐĂNG NHẬP...' : 'ĐĂNG NHẬP'}
+                  {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
                 </Text>
               </Pressable>
 
@@ -283,7 +322,6 @@ export default function LoginScreen() {
               </View>
           </View>
 
-          {/* Footer */}
           <View style={styles.footer}>
             <View style={styles.footerDivider} />
             <Text style={styles.footerText}>

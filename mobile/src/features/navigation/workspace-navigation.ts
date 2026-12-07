@@ -17,19 +17,17 @@ const navigationByRole: Record<UserRole, WorkspaceNavigationItem[]> = {
     { id: 'records', label: 'Bệnh án', href: '/records', glyph: '▤', group: 'CHĂM SÓC' },
     { id: 'tracking', label: 'Theo dõi', href: '/tracking', glyph: '♡', group: 'CHĂM SÓC' },
     { id: 'results', label: 'Kết quả', href: '/feature/my-results', glyph: '◉', group: 'CHĂM SÓC' },
-    { id: 'templates', label: 'Mẫu phiếu', href: '/feature/templates', glyph: '▧', group: 'CHĂM SÓC' },
-    { id: 'account', label: 'Thông tin cá nhân', href: '/account', glyph: '◎', group: 'TÀI KHOẢN' },
+    { id: 'account', label: 'Tài khoản', href: '/account', glyph: '◎', group: 'TÀI KHOẢN' },
   ],
   doctor: [
     { id: 'home', label: 'Tổng quan', href: '/home', glyph: '⌂', group: 'KHÁM BỆNH' },
     { id: 'pending', label: 'Bệnh án chờ', href: '/feature/pending-records', glyph: '◷', group: 'KHÁM BỆNH' },
     { id: 'in-progress', label: 'Đang khám', href: '/feature/in-progress-records', glyph: '▤', group: 'KHÁM BỆNH' },
     { id: 'patients', label: 'Bệnh nhân', href: '/patients', glyph: '♙', group: 'KHÁM BỆNH' },
-    { id: 'templates', label: 'Mẫu phiếu', href: '/feature/templates', glyph: '▧', group: 'LÂM SÀNG' },
     { id: 'labs', label: 'Xét nghiệm', href: '/feature/lab-requests', glyph: '⚕', group: 'LÂM SÀNG' },
     { id: 'prescriptions', label: 'Đơn thuốc', href: '/feature/prescriptions', glyph: '＋', group: 'LÂM SÀNG' },
     { id: 'facilities', label: 'Cơ sở khám', href: '/feature/clinic-branches', glyph: '⌖', group: 'THÔNG TIN' },
-    { id: 'account', label: 'Thông tin cá nhân', href: '/account', glyph: '◎', group: 'TÀI KHOẢN' },
+    { id: 'account', label: 'Tài khoản', href: '/account', glyph: '◎', group: 'TÀI KHOẢN' },
   ],
   admin: [
     { id: 'home', label: 'Tổng quan', href: '/home', glyph: '⌂', group: 'QUẢN TRỊ' },
@@ -38,7 +36,7 @@ const navigationByRole: Record<UserRole, WorkspaceNavigationItem[]> = {
     { id: 'facilities', label: 'Cơ sở khám', href: '/feature/clinic-branches', glyph: '⌖', group: 'QUẢN TRỊ' },
     { id: 'templates', label: 'Mẫu phiếu', href: '/feature/templates', glyph: '▧', group: 'CẤU HÌNH' },
     { id: 'permissions', label: 'Phân quyền', href: '/feature/access-control', glyph: '◈', group: 'CẤU HÌNH' },
-    { id: 'account', label: 'Thông tin cá nhân', href: '/account', glyph: '◎', group: 'TÀI KHOẢN' },
+    { id: 'account', label: 'Tài khoản', href: '/account', glyph: '◎', group: 'TÀI KHOẢN' },
   ],
 };
 
@@ -90,9 +88,11 @@ export function isAnyNavigationItemActive(
 }
 
 export function getWorkspacePageTitle(pathname: string, items: WorkspaceNavigationItem[]): string {
+  if (pathname === '/profile') return 'Hồ sơ cá nhân';
+  if (pathname === '/recovery-email') return 'Email khôi phục';
+  if (pathname === '/change-password') return 'Đổi mật khẩu';
   const item = items.find((candidate) => isNavigationItemActive(pathname, candidate));
   if (item) return item.label;
   if (pathname.startsWith('/medical-records/')) return 'Chi tiết bệnh án';
-  if (pathname === '/profile') return 'Hồ sơ cá nhân';
   return 'Không gian làm việc';
 }

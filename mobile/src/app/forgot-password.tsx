@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   Pressable,
@@ -24,6 +24,33 @@ export default function ForgotPasswordScreen() {
   const [step, setStep] = useState<'email' | 'reset'>('email');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [resendAfter, setResendAfter] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (!resendAfter) return;
+    const update = () => setSecondsLeft(Math.max(0, Math.ceil((resendAfter - Date.now()) / 1000)));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [resendAfter]);
+
+  async function resendOtp() {
+    if (isSubmitting || Date.now() < resendAfter) return;
+    setIsSubmitting(true);
+    setError('');
+    setNotice('');
+    try {
+      await authApi.forgotPassword(email.trim().toLowerCase());
+      setResendAfter(Date.now() + 60_000);
+      setNotice('Nếu email đã được xác minh, mã mới sẽ được gửi đến hộp thư. Hãy kiểm tra cả thư rác.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể gửi lại mã. Vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   async function submit() {
     if (isSubmitting) return;
@@ -54,11 +81,14 @@ export default function ForgotPasswordScreen() {
 
     setIsSubmitting(true);
     setError('');
+    setNotice('');
 
     try {
       if (step === 'email') {
         await authApi.forgotPassword(normalizedEmail);
         setStep('reset');
+        setResendAfter(Date.now() + 60_000);
+        setNotice('Nếu email đã được xác minh, mã OTP sẽ được gửi đến hộp thư. Hãy kiểm tra cả thư rác.');
       } else {
         await authApi.resetPassword({
           email: normalizedEmail,
@@ -99,11 +129,10 @@ export default function ForgotPasswordScreen() {
       subtitle={
         step === 'email'
           ? 'Nhập email khôi phục đã xác minh của tài khoản. Chúng tôi sẽ gửi mã OTP đến email đó.'
-          : 'Kiểm tra email, nhập mã OTP và thiết lập mật khẩu mới. Mã có hiệu lực trong 10 phút.'
+          : 'Nếu email đã được xác minh, hãy nhập mã OTP và mật khẩu mới. Mã có hiệu lực trong 10 phút.'
       }
     >
       <View style={styles.authForm}>
-        {/* Email */}
         <View style={styles.authField}>
           <Text style={styles.authLabel}>Email khôi phục</Text>
 
@@ -180,17 +209,30 @@ export default function ForgotPasswordScreen() {
 
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: isSubmitting || secondsLeft > 0 }}
+              disabled={isSubmitting || secondsLeft > 0}
+              onPress={() => void resendOtp()}
+              style={styles.authSecondaryButton}
+            >
+              <Text style={styles.authSecondaryButtonText}>
+                {secondsLeft > 0 ? `Gửi lại mã sau ${secondsLeft}s` : 'Gửi lại mã OTP'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={isSubmitting}
               onPress={() => {
                 setStep('email');
                 setOtp('');
                 setNewPassword('');
                 setConfirmPassword('');
                 setError('');
+                setNotice('');
               }}
               style={styles.authSecondaryButton}
             >
               <Text style={styles.authSecondaryButtonText}>
-                Gửi lại mã OTP
+                Đổi email khôi phục
               </Text>
             </Pressable>
           </>
@@ -201,6 +243,7 @@ export default function ForgotPasswordScreen() {
             {error}
           </Text>
         ) : null}
+        {notice ? <Text accessibilityRole="alert" style={styles.authSecondaryButtonText}>{notice}</Text> : null}
 
         <Pressable
           accessibilityRole="button"

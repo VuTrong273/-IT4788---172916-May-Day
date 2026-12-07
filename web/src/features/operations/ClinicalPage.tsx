@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import type { MedicalRecordDetail } from "@/features/medical-records/medical-records-api";
 import { label, message, useApi, useData, type Row } from "./api";
 import { Alert, Modal, ResourcePanel } from "./shared";
+import { useViewportPageSize } from './use-viewport-page-size';
 
 type Medicine = {
   medicine_name: string;
@@ -526,14 +527,24 @@ function LabResultsEditor({
 function LabsPanel({
   recordId,
   writable,
+  compact = false,
+  pageSize = 3,
 }: {
   recordId: number;
   writable: boolean;
+  compact?: boolean;
+  pageSize?: number;
 }) {
   const { can } = useAuth();
   const requests = useData<LabRequest[]>(`/lab-results/${recordId}`, []);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LabRequest | null>(null);
+  const [requestIndex, setRequestIndex] = useState(0);
+  const [itemPage, setItemPage] = useState(0);
+  const activeRequest = requests.data[Math.min(requestIndex, requests.data.length - 1)];
+  const itemCount = activeRequest?.items.length ?? 0;
+  const itemPages = Math.max(1, Math.ceil(itemCount / pageSize));
+  const visiblePage = Math.min(itemPage, itemPages - 1);
   return (
     <Panel
       title={
@@ -571,7 +582,7 @@ function LabsPanel({
         </div>
       ) : requests.data.length ? (
         <div className="ops-inset">
-          {requests.data.map((request) => (
+          {(compact ? activeRequest ? [activeRequest] : [] : requests.data).map((request) => (
             <section className="ops-lab" key={request.id}>
               <div className="ops-section-heading">
                 <h3>
@@ -596,6 +607,11 @@ function LabsPanel({
                     Nhập kết quả
                   </Button>
                 ) : null}
+                {compact && requests.data.length > 1 ? <div className="lab-request-navigation">
+                  <Button type="button" variant="quiet" size="small" disabled={requestIndex <= 0} onClick={() => { setRequestIndex((index) => index - 1); setItemPage(0); }}>Trước</Button>
+                  <span>Phiếu {Math.min(requestIndex + 1, requests.data.length)} / {requests.data.length}</span>
+                  <Button type="button" variant="quiet" size="small" disabled={requestIndex >= requests.data.length - 1} onClick={() => { setRequestIndex((index) => index + 1); setItemPage(0); }}>Sau</Button>
+                </div> : null}
               </div>
               {request.note ? <p className="ops-help">{request.note}</p> : null}
               <div className="data-table-wrap">
@@ -608,7 +624,7 @@ function LabsPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {request.items.map((item) => (
+                    {(compact ? request.items.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize) : request.items).map((item) => (
                       <tr key={item.id}>
                         <td>
                           <strong>{item.test_name}</strong>
@@ -635,6 +651,14 @@ function LabsPanel({
                   </tbody>
                 </table>
               </div>
+              {compact && itemPages > 1 ? <div className="table-footer lab-item-pagination">
+                <span>{itemCount} xét nghiệm</span>
+                <div className="pagination">
+                  <Button type="button" variant="quiet" size="small" disabled={visiblePage <= 0} onClick={() => setItemPage(visiblePage - 1)}>Trước</Button>
+                  <span>Trang {visiblePage + 1} / {itemPages}</span>
+                  <Button type="button" variant="quiet" size="small" disabled={visiblePage >= itemPages - 1} onClick={() => setItemPage(visiblePage + 1)}>Sau</Button>
+                </div>
+              </div> : null}
             </section>
           ))}
         </div>
@@ -672,9 +696,13 @@ function LabsPanel({
 export function ClinicalRecord({
   record,
   mode = "both",
+  compactLabs = false,
+  labPageSize = 3,
 }: {
   record: MedicalRecordDetail;
   mode?: "labs" | "prescriptions" | "both";
+  compactLabs?: boolean;
+  labPageSize?: number;
 }) {
   const { session, can } = useAuth();
   const isDoctor = !!session && roleFromId(session.user) === "doctor";
@@ -697,7 +725,7 @@ export function ClinicalRecord({
       ) : null}
       {mode !== "prescriptions" &&
       can("GET", `/lab-results/${record.medical_record_id}`) ? (
-        <LabsPanel recordId={record.medical_record_id} writable={writable} />
+        <LabsPanel recordId={record.medical_record_id} writable={writable} compact={compactLabs} pageSize={labPageSize} />
       ) : null}
       {mode !== "labs" &&
       can("GET", `/prescriptions/${record.medical_record_id}`) ? (
@@ -713,10 +741,15 @@ export function ClinicalRecord({
 function SelectedRecord({
   id,
   mode,
+  labPageSize,
 }: {
   id: string;
   mode: "labs" | "prescriptions";
+  labPageSize: number;
 }) {
+  const { session, can } = useAuth();
+  const navigate = useNavigate();
+  const canOpenRecord = session && roleFromId(session.user) === 'admin' && can('GET', `/medical_records/${id}`);
   const record = useData<MedicalRecordDetail | null>(
     `/medical_records/${id}`,
     null,
@@ -741,11 +774,16 @@ function SelectedRecord({
             <strong>Bệnh án #{record.data.medical_record_id}</strong>
             <span>Bệnh nhân #{record.data.patient_id}</span>
             <StatusBadge status={record.data.status} />
-            <Link to={`/app/records/${id}`}>
-              Xem hồ sơ đầy đủ <Icon name="arrow" size={15} />
-            </Link>
+            {canOpenRecord ? <Button
+              type="button"
+              variant="secondary"
+              size="small"
+              onClick={() => navigate(`/app/records/${id}`)}
+              icon={<Icon name="arrow" size={15} />}>
+              Xem chi tiết bệnh án
+            </Button> : null}
           </div>
-          <ClinicalRecord record={record.data} mode={mode} />
+          <ClinicalRecord record={record.data} mode={mode} compactLabs={mode === 'labs'} labPageSize={labPageSize} />
         </>
       ) : null}
     </>
@@ -756,8 +794,16 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
   const [params, setParams] = useSearchParams();
   const recordId = params.get("record");
   const [search, setSearch] = useState(recordId ?? "");
+  const hasSelectedRecord = !!recordId && /^[1-9]\d*$/.test(recordId);
+  const fitViewport = true;
+  const { pageRef, pageSize } = useViewportPageSize(
+    mode === 'labs',
+    hasSelectedRecord ? '.clinical-list-back' : '.clinical-lookup',
+    hasSelectedRecord ? '.ops-context, .ops-lab .ops-section-heading, .ops-lab > .ops-help' : undefined,
+    hasSelectedRecord ? 70 : 0,
+  );
   return (
-    <div className="clinical-page">
+    <div className={`clinical-page clinical-page--${mode}${fitViewport ? hasSelectedRecord ? ' clinical-page--selected' : ' clinical-page--directory' : ''}`} ref={pageRef}>
       <PageHeader
         eyebrow="CHĂM SÓC VÀ ĐIỀU TRỊ"
         title={mode === "labs" ? "Xét nghiệm" : "Đơn thuốc"}
@@ -767,7 +813,7 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
             : "Tra cứu và quản lý đơn thuốc theo từng bệnh án."
         }
       />
-      <form
+      {!(mode === 'labs' && hasSelectedRecord) ? <form
         className="clinical-lookup"
         onSubmit={(e) => {
           e.preventDefault();
@@ -797,7 +843,7 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
           />
         </label>
         <Button type="submit" icon={<Icon name="arrow" size={16} />}>
-          Mở bệnh án
+          {mode === 'labs' ? 'Tra cứu xét nghiệm' : 'Tra cứu đơn thuốc'}
         </Button>
         {recordId ? (
           <Button
@@ -812,9 +858,18 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
             Chọn bệnh án khác
           </Button>
         ) : null}
-      </form>
-      {recordId && /^[1-9]\d*$/.test(recordId) ? (
-        <SelectedRecord key={`${mode}-${recordId}`} id={recordId} mode={mode} />
+      </form> : <Button
+        className="clinical-list-back"
+        type="button"
+        variant="quiet"
+        onClick={() => {
+          setParams({});
+          setSearch('');
+        }}>
+        ← Danh sách bệnh án
+      </Button>}
+      {recordId && hasSelectedRecord ? (
+        <SelectedRecord key={`${mode}-${recordId}`} id={recordId} mode={mode} labPageSize={pageSize} />
       ) : (
         <ResourcePanel
           title="Danh sách bệnh án"
@@ -823,7 +878,7 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
           listPath="/medical_records/all"
           fields={[]}
           paginated
-          pageSize={5}
+          pageSize={mode === 'labs' ? pageSize : 5}
           canCreate={false}
           canEdit={false}
           canDelete={false}

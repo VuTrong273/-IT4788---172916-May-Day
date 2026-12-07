@@ -75,7 +75,7 @@ export const featureRoutes: FeatureRoute[] = [
     slug: 'templates',
     title: 'Mẫu phiếu',
     description: 'Tra cứu mẫu phiếu khám được cấp quyền.',
-    roles: ['patient', 'doctor', 'admin'],
+    roles: ['admin'],
   },
   {
     slug: 'admin-medical-records',
@@ -132,6 +132,7 @@ export function canOpenFeature(session: Session | null, slug: string): boolean {
   const role = session ? getAuthenticatedRole(session.user) : null;
   const feature = getFeatureRoute(slug);
   if (!session || !role || !feature || (role === 'patient' && !feature.roles.includes(role))) return false;
+  if (slug === 'templates' && role !== 'admin') return false;
   if (slug === 'create-medical-record' && role === 'admin') return false;
   if (slug === 'my-results') {
     const canReadResults = canAccess(session, 'GET', '/lab-results/:record_id') ||

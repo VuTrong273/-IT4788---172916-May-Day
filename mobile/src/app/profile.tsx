@@ -1,19 +1,23 @@
 import { canAccess } from '@/features/auth/permissions';
 import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
 import { useEffect, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { appColors } from '@/constants/app-theme';
+import { clinicStructureApi } from '@/features/clinic-structure/clinic-structure-api';
 import { clearSession, getSession, saveSession } from '@/features/auth/session';
 import { getAuthenticatedRole, roleLabels } from '@/features/auth/roles';
 import {
@@ -28,6 +32,7 @@ import {
   type ProfileDraft,
 } from '@/features/profile/profile-form';
 import { typography } from '@/constants/typography';
+import { avatarSource, removeAvatar, uploadAvatar, validateAvatar } from '@/features/profile/avatar-api';
 
 const genderOptions: { value: NonNullable<Profile['gender']>; label: string }[] = [
   { value: 'male', label: 'Nam' },
@@ -52,6 +57,8 @@ const patientTextFields: {
 ];
 
 export default function ProfileScreen() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 800;
   const authenticated = useAuthenticatedSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
@@ -62,6 +69,33 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [avatarAvailable, setAvatarAvailable] = useState(true);
+  const [avatarVersion, setAvatarVersion] = useState(0);
+  const [avatarPreview, setAvatarPreview] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const [assignmentNames, setAssignmentNames] = useState<{ branch?: string; department?: string; room?: string }>({});
+  const [assignmentLoaded, setAssignmentLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!authenticated || !profile || getAuthenticatedRole(profile) !== 'doctor') return;
+    let active = true;
+    const session = authenticated;
+    const requests = [
+      profile.branch_id && canAccess(session, 'GET', `/branches/${profile.branch_id}`)
+        ? clinicStructureApi.getBranch(session, profile.branch_id).then((item) => ({ branch: item.name })) : Promise.resolve({}),
+      profile.department_id && canAccess(session, 'GET', `/departments/${profile.department_id}`)
+        ? clinicStructureApi.getDepartment(session, profile.department_id).then((item) => ({ department: item.name })) : Promise.resolve({}),
+      profile.room_id && canAccess(session, 'GET', `/rooms/${profile.room_id}`)
+        ? clinicStructureApi.getRoom(session, profile.room_id).then((item) => ({ room: item.name })) : Promise.resolve({}),
+    ];
+    void Promise.allSettled(requests).then((results) => {
+      if (!active) return;
+      setAssignmentNames(Object.assign({}, ...results.filter((result) => result.status === 'fulfilled').map((result) => result.value)));
+      setAssignmentLoaded(true);
+    });
+    return () => { active = false; };
+  }, [authenticated, profile]);
 
   useEffect(() => {
     let active = true;
@@ -176,16 +210,60 @@ export default function ProfileScreen() {
     setSuccessMessage('');
   }
 
+  async function chooseAvatar() {
+    setAvatarError('');
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      const error = validateAvatar(asset);
+      if (error) { setAvatarError(error); return; }
+      setAvatarPreview(asset);
+    } catch {
+      setAvatarError('Không mở được thư viện ảnh. Hãy thử lại.');
+    }
+  }
+
+  async function saveAvatar() {
+    if (!authenticated || !avatarPreview || avatarSaving) return;
+    setAvatarSaving(true);
+    setAvatarError('');
+    try {
+      await uploadAvatar(authenticated, avatarPreview);
+      setAvatarVersion(Date.now());
+      setAvatarAvailable(true);
+      setAvatarPreview(null);
+      setSuccessMessage('Đã cập nhật ảnh đại diện.');
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : 'Không lưu được ảnh đại diện.');
+    } finally { setAvatarSaving(false); }
+  }
+
+  async function deleteAvatar() {
+    if (!authenticated || avatarSaving) return;
+    setAvatarSaving(true);
+    setAvatarError('');
+    try {
+      await removeAvatar(authenticated);
+      setAvatarAvailable(false);
+      setAvatarPreview(null);
+      setSuccessMessage('Đã xóa ảnh đại diện.');
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : 'Không xóa được ảnh đại diện.');
+    } finally { setAvatarSaving(false); }
+  }
+
   const profileRole = profile ? getAuthenticatedRole(profile) : null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[styles.container, isWide && styles.containerWide]}
         keyboardShouldPersistTaps="handled">
-        <Text style={styles.eyebrow}>MAY DAY / TÀI KHOẢN</Text>
-        <Text style={styles.title}>Hồ sơ của tôi</Text>
-        <Text style={styles.subtitle}>Thông tin được tải và cập nhật từ hồ sơ máy chủ của bạn.</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Về Tài khoản" onPress={() => router.dismissTo('/account')} style={styles.backButton}>
+          <Text style={styles.backButtonText}>‹  Tài khoản</Text>
+        </Pressable>
+        <Text style={styles.title}>Hồ sơ cá nhân</Text>
 
         {isLoading ? (
           <ActivityIndicator accessibilityLabel="Đang tải hồ sơ" color={appColors.primary} style={styles.loading} />
@@ -204,7 +282,36 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
         ) : profile && draft ? (
-          <View style={styles.card}>
+          <View style={[styles.profileLayout, isWide && styles.profileLayoutWide]}>
+          <View style={[styles.identityCard, isWide && styles.identityCardWide]}>
+            <View style={styles.profileHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa ảnh đại diện" disabled={avatarSaving} onPress={() => void chooseAvatar()} style={styles.avatarTap}>
+            <View style={styles.avatarFrame}>
+              {avatarPreview ? <Image source={{ uri: avatarPreview.uri }} style={styles.avatarImage} />
+                : avatarAvailable && authenticated && avatarSource(authenticated, avatarVersion)
+                  ? <Image source={avatarSource(authenticated, avatarVersion)} style={styles.avatarImage} onError={() => setAvatarAvailable(false)} />
+                  : <Text style={styles.avatarInitial}>{profile.full_name.trim().charAt(0).toUpperCase()}</Text>}
+            </View>
+            <View style={styles.avatarEditBadge}><Text accessibilityElementsHidden style={styles.avatarEditIcon}>✎</Text></View>
+            </Pressable>
+            <View style={styles.identityCopy}>
+              <Text numberOfLines={2} style={styles.identityName}>{profile.full_name}</Text>
+              <Text style={styles.identityMeta}>{profileRole ? roleLabels[profileRole] : 'Tài khoản'}</Text>
+            </View>
+            </View>
+            {avatarPreview || avatarAvailable ? <View style={styles.avatarActions}>
+              {avatarPreview ? <>
+                <Pressable accessibilityRole="button" disabled={avatarSaving} onPress={() => void saveAvatar()} style={styles.avatarButton}><Text style={styles.avatarButtonText}>{avatarSaving ? 'Đang lưu…' : 'Lưu ảnh'}</Text></Pressable>
+                <Pressable accessibilityRole="button" disabled={avatarSaving} onPress={() => setAvatarPreview(null)} style={styles.avatarSecondaryButton}><Text style={styles.avatarSecondaryText}>Hủy</Text></Pressable>
+              </> : <>
+                {avatarAvailable ? <Pressable accessibilityRole="button" disabled={avatarSaving} onPress={() => void deleteAvatar()} style={styles.avatarSecondaryButton}><Text style={styles.avatarSecondaryText}>Xóa ảnh</Text></Pressable> : null}
+              </>}
+            </View> : null}
+            {avatarError ? <Text accessibilityRole="alert" style={styles.errorText}>{avatarError}</Text> : null}
+          </View>
+          <View style={[styles.card, isWide && styles.cardWide]}>
+            <Text style={styles.sectionTitle}>Thông tin tài khoản</Text>
+            <View style={[styles.infoGrid, isWide && styles.infoGridWide]}>
             {isEditing ? (
               <ProfileInput
                 editable={!isSaving}
@@ -212,49 +319,46 @@ export default function ProfileScreen() {
                 onChangeText={(value) => updateDraft('full_name', value)}
                 value={draft.full_name}
               />
-            ) : (
-              <ProfileRow label="Họ tên" value={profile.full_name} />
-            )}
+            ) : <ProfileRow label="Họ tên" value={profile.full_name} />}
             <ProfileRow label="Số điện thoại" value={profile.phone} />
-            <ProfileRow
-              label="Vai trò"
-              value={profileRole ? roleLabels[profileRole] : 'Vai trò không xác định'}
-            />
             <ProfileRow label="Email khôi phục" value={profile.recovery_email} />
+            <View style={[styles.row, isWide && styles.rowWide]}>
+              <Text style={styles.label}>Giới tính</Text>
+              {isEditing ? (
+                <View accessibilityLabel="Chọn giới tính" style={styles.genderOptions}>
+                  {genderOptions.map((option) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: draft.gender === option.value }}
+                      disabled={isSaving}
+                      key={option.value}
+                      onPress={() => updateDraft('gender', option.value)}
+                      style={[styles.genderOption, draft.gender === option.value && styles.genderOptionSelected]}>
+                      <Text style={[styles.genderOptionText, draft.gender === option.value && styles.genderOptionTextSelected]}>{option.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.value}>{genderOptions.find((option) => option.value === profile.gender)?.label ?? 'Chưa cập nhật'}</Text>
+              )}
+            </View>
+            </View>
+
+            {profileRole === 'doctor' && (
+              <>
+                <Text style={styles.sectionTitle}>Nơi công tác</Text>
+                <View style={[styles.infoGrid, isWide && styles.infoGridWide]}>
+                  <ProfileRow label="Cơ sở khám" value={profile.branch_id ? assignmentNames.branch ?? (assignmentLoaded ? 'Không tải được tên cơ sở' : 'Đang tải...') : 'Chưa được phân công'} />
+                  <ProfileRow label="Khoa" value={profile.department_id ? assignmentNames.department ?? (assignmentLoaded ? 'Không tải được tên khoa' : 'Đang tải...') : 'Chưa được phân công'} />
+                  <ProfileRow label="Phòng" value={profile.room_id ? assignmentNames.room ?? (assignmentLoaded ? 'Không tải được tên phòng' : 'Đang tải...') : 'Chưa được phân công'} />
+                </View>
+              </>
+            )}
 
             {profileRole === 'patient' ? (
               <>
-                <View style={styles.row}>
-                  <Text style={styles.label}>Giới tính</Text>
-                  {isEditing ? (
-                    <View accessibilityLabel="Chọn giới tính" style={styles.genderOptions}>
-                      {genderOptions.map((option) => (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: draft.gender === option.value }}
-                          disabled={isSaving}
-                          key={option.value}
-                          onPress={() => updateDraft('gender', option.value)}
-                          style={[
-                            styles.genderOption,
-                            draft.gender === option.value && styles.genderOptionSelected,
-                          ]}>
-                          <Text style={[
-                            styles.genderOptionText,
-                            draft.gender === option.value && styles.genderOptionTextSelected,
-                          ]}>
-                            {option.label}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : (
-                    <Text style={styles.value}>
-                      {genderOptions.find((option) => option.value === profile.gender)?.label ?? 'Chưa cập nhật'}
-                    </Text>
-                  )}
-                </View>
-
+                <Text style={styles.sectionTitle}>Thông tin bệnh nhân</Text>
+                <View style={[styles.infoGrid, isWide && styles.infoGridWide]}>
                 {isEditing ? (
                   <ProfileInput
                     editable={!isSaving}
@@ -267,7 +371,7 @@ export default function ProfileScreen() {
                   <ProfileRow label="Năm sinh" value={profile.year_of_birth?.toString()} />
                 )}
 
-                {patientTextFields.map(({ key, label }) => (
+                {patientTextFields.slice(0, 6).map(({ key, label }) => (
                   isEditing ? (
                     <ProfileInput
                       editable={!isSaving}
@@ -280,21 +384,23 @@ export default function ProfileScreen() {
                     <ProfileRow key={key} label={label} value={profile[key]} />
                   )
                 ))}
+                </View>
+                <Text style={styles.sectionTitle}>BHYT và liên hệ</Text>
+                <View style={[styles.infoGrid, isWide && styles.infoGridWide]}>
+                {patientTextFields.slice(6).map(({ key, label }) => (
+                  isEditing ? (
+                    <ProfileInput editable={!isSaving} key={key} label={label} onChangeText={(value) => updateDraft(key, value)} value={draft[key]} />
+                  ) : (
+                    <ProfileRow key={key} label={label} value={profile[key]} />
+                  )
+                ))}
                 <ProfileRow
                   label="Lần khám đầu tiên"
                   value={profile.first_visit ? new Date(profile.first_visit).toLocaleDateString('vi-VN') : null}
                 />
+                </View>
               </>
             ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/recovery-email')}
-              style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>
-                {profile.recovery_email ? 'Cập nhật email khôi phục' : 'Thiết lập email khôi phục'}
-              </Text>
-            </Pressable>
 
             {successMessage ? (
               <Text accessibilityRole="alert" style={styles.successText}>{successMessage}</Text>
@@ -333,6 +439,7 @@ export default function ProfileScreen() {
               </Pressable>
             ) : null}
           </View>
+          </View>
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -352,8 +459,9 @@ function ProfileInput({
   onChangeText: (value: string) => void;
   value: string;
 }) {
+  const { width } = useWindowDimensions();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, width >= 800 && styles.rowWide]}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
@@ -371,25 +479,52 @@ function ProfileInput({
 }
 
 function ProfileRow({ label, value }: { label: string; value?: string | null }) {
+  const { width } = useWindowDimensions();
+  if (!value) return null;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, width >= 800 && styles.rowWide]}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value ?? 'Chưa cập nhật'}</Text>
+      <Text style={styles.value}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  container: { flexGrow: 1, width: '100%', maxWidth: 760, alignSelf: 'center', padding: 24 },
-  eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, fontFamily: typography.medium },
-  title: { marginTop: 12, color: appColors.ink, fontSize: 30, fontWeight: '800', fontFamily: typography.semiBold },
-  subtitle: { marginTop: 8, color: appColors.muted, fontSize: 15, lineHeight: 22 },
+  container: { flexGrow: 1, width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 16, paddingBottom: 48 },
+  containerWide: { paddingHorizontal: 32, paddingTop: 28 },
+  backButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 12 },
+  backButtonText: { color: appColors.primary, fontSize: 15, fontWeight: '700' },
+  title: { marginTop: 6, color: appColors.ink, fontSize: 28, fontWeight: '800', fontFamily: typography.semiBold },
   loading: { marginTop: 40 },
-  card: { gap: 8, marginTop: 24, borderRadius: 18, backgroundColor: appColors.surface, padding: 18 },
-  row: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: appColors.border },
+  profileLayout: { gap: 12, marginTop: 16 },
+  profileLayoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  identityCard: { gap: 16, borderRadius: 16, backgroundColor: appColors.surface, padding: 18, borderWidth: 1, borderColor: appColors.border },
+  identityCardWide: { width: 300 },
+  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatarTap: { width: 104, height: 104 },
+  avatarFrame: { width: 96, height: 96, borderRadius: 48, backgroundColor: appColors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarImage: { width: 96, height: 96, borderRadius: 48 },
+  avatarInitial: { color: appColors.primaryDark, fontSize: 38, fontWeight: '800' },
+  avatarEditBadge: { position: 'absolute', right: 0, bottom: 0, width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: appColors.surface, backgroundColor: appColors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarEditIcon: { color: appColors.surface, fontSize: 20, lineHeight: 24, fontWeight: '800' },
+  identityCopy: { flex: 1, minWidth: 0 },
+  identityName: { color: appColors.ink, fontSize: 18, fontWeight: '800' },
+  identityMeta: { marginTop: 5, color: appColors.muted, fontSize: 13 },
+  avatarActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  avatarButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: appColors.primarySoft },
+  avatarButtonText: { color: appColors.primaryDark, fontSize: 13, fontWeight: '700' },
+  avatarSecondaryButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 10 },
+  avatarSecondaryText: { color: appColors.primaryDark, fontSize: 13, fontWeight: '700' },
+  card: { minWidth: 0, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface, padding: 20 },
+  cardWide: { flex: 1 },
+  sectionTitle: { marginTop: 8, marginBottom: 4, color: appColors.ink, fontSize: 16, fontWeight: '800' },
+  infoGrid: { width: '100%' },
+  infoGridWide: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
+  row: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: appColors.border },
+  rowWide: { width: '48%' },
   label: { color: appColors.muted, fontSize: 13 },
-  value: { marginTop: 5, color: appColors.ink, fontSize: 16, fontWeight: '700' },
+  value: { marginTop: 4, color: appColors.ink, fontSize: 15, fontWeight: '700' },
   errorText: { color: '#A04440', fontSize: 14, lineHeight: 21 },
   successText: { color: '#176B50', fontSize: 14, lineHeight: 21 },
   input: {
@@ -420,6 +555,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   primaryButton: {
     minHeight: 48,
+    alignSelf: 'flex-start',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 14,

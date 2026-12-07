@@ -13,7 +13,6 @@ export const otpStyles = StyleSheet.create({
     flex: 1,
   },
 
-  // Background giống Login
   background: {
     ...StyleSheet.absoluteFill,
     width: '100%',
@@ -25,7 +24,6 @@ export const otpStyles = StyleSheet.create({
     backgroundColor: 'rgba(234, 245, 250, 0.5)',
   },
 
-  // Container
   container: {
     flexGrow: 1,
     width: '100%',
@@ -36,7 +34,6 @@ export const otpStyles = StyleSheet.create({
     paddingBottom: 24,
   },
 
-  // Header giống Login
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -158,7 +155,6 @@ export const otpStyles = StyleSheet.create({
     opacity: 0.8,
   },
 
-  // Form card giống Login
   loginCard: {
     width: '100%',
     maxWidth: 510,
@@ -204,7 +200,6 @@ export const otpStyles = StyleSheet.create({
     fontFamily: typography.regular,
   },
 
-  // Form fields
   form: {
     gap: 20,
   },
@@ -232,7 +227,6 @@ export const otpStyles = StyleSheet.create({
     fontFamily: typography.regular,
   },
 
-  // Resend OTP
   resendButton: {
     alignSelf: 'flex-end',
     minHeight: 30,
@@ -247,7 +241,6 @@ export const otpStyles = StyleSheet.create({
     fontFamily: typography.extraBold,
   },
 
-  // Message
   messageBox: {
     borderRadius: 10,
     backgroundColor: '#E7F3FA',
@@ -275,7 +268,6 @@ export const otpStyles = StyleSheet.create({
     fontFamily: typography.regular,
   },
 
-  // Buttons
   loginButton: {
     minHeight: 54,
     flexDirection: 'row',
@@ -332,7 +324,6 @@ export const otpStyles = StyleSheet.create({
     fontFamily: typography.bold,
   },
 
-  // Footer giống Login
   footer: {
     alignItems: 'center',
     marginTop: 28,
@@ -360,7 +351,6 @@ export const otpStyles = StyleSheet.create({
     fontFamily: typography.regular,
   },
 
-  // Additional styles for recovery-email
   error: {
     color: '#DC2626',
     fontSize: 13,

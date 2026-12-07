@@ -19,14 +19,14 @@ declare const expect: (value: unknown) => {
 describe('role-aware workspace navigation', () => {
   test('returns only the authenticated role destinations and never falls back for unknown roles', () => {
     expect(getWorkspaceNavigation('patient').map((item) => item.id)).toEqual([
-      'home', 'records', 'tracking', 'results', 'templates', 'account',
+      'home', 'records', 'tracking', 'results', 'account',
     ]);
     expect(getWorkspaceNavigation('doctor').map((item) => item.id)).toContain('pending');
     expect(getWorkspaceNavigation('doctor').map((item) => item.id)).toContain('labs');
     expect(getWorkspaceNavigation('admin').map((item) => item.id)).toContain('permissions');
     expect(getWorkspaceNavigation('admin').map((item) => item.id)).toContain('records');
     expect(getWorkspaceNavigation(null)).toEqual([]);
-    expect(getFeatureRoute('templates')?.roles).toEqual(['patient', 'doctor', 'admin']);
+    expect(getFeatureRoute('templates')?.roles).toEqual(['admin']);
     expect(getFeatureRoute('create-medical-record')?.roles).toEqual(['doctor', 'patient']);
     expect(getFeatureRoute('admin-medical-records')?.roles).toEqual(['admin']);
   });

@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.hoan20239751.mayday",
-      "versionCode": 4,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

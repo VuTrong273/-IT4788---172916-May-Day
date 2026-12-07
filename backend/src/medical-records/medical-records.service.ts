@@ -39,9 +39,19 @@ export class MedicalRecordsService {
       return fail('2003', 'Invalid parameter value', HttpStatus.BAD_REQUEST);
     }
     const patientId = query.patient_id === undefined ? undefined : positiveInteger(query.patient_id);
+    if ((query.full_name !== undefined && typeof query.full_name !== 'string') ||
+        (query.phone !== undefined && typeof query.phone !== 'string')) {
+      return fail('2003', 'Invalid parameter value', HttpStatus.BAD_REQUEST);
+    }
+    const patientName = typeof query.full_name === 'string' ? query.full_name.trim() : undefined;
+    const patientPhone = typeof query.phone === 'string' ? query.phone.trim() : undefined;
+    if ((patientName !== undefined && (patientName.length < 2 || patientName.length > 150)) ||
+        (patientPhone !== undefined && !/^\d{3,10}$/.test(patientPhone))) {
+      return fail('2003', 'Invalid parameter value', HttpStatus.BAD_REQUEST);
+    }
     try {
       const result = await this.records.list({
-        page, limit, status: status as RecordStatus | undefined, patientId,
+        page, limit, status: status as RecordStatus | undefined, patientId, patientName, patientPhone,
         doctorId: role === 'doctor' ? user.userId : undefined,
       });
       return { code: '1000', message: 'OK', ...result };

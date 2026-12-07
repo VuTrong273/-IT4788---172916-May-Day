@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { PageHeader } from '@/components/ui/page-header';
@@ -12,6 +12,7 @@ import {
   type Field,
 } from './shared';
 import { accountFields, patientFields } from './fields';
+import { useViewportPageSize } from './use-viewport-page-size';
 
 export function UserDetails({
   row,
@@ -65,12 +66,7 @@ export function UserDetails({
 
 export function UsersPage() {
   const { can, session } = useAuth();
-  const [pageSize, setPageSize] = useState(() => Math.max(2, Math.min(12, Math.floor((window.innerHeight - 500) / 46))));
-  useEffect(() => {
-    const resize = () => setPageSize(Math.max(2, Math.min(12, Math.floor((window.innerHeight - 500) / 46))));
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, []);
+  const { pageRef, pageSize } = useViewportPageSize(true, '.ops-toolbar');
   const api = useApi();
   const [revision, setRevision] = useState(0);
   const roles = useData<Row[]>('/roles', []);
@@ -83,8 +79,14 @@ export function UsersPage() {
   const [filter, setFilter] = useState('');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const roleName = (id: unknown) =>
-    label(roles.data.find((r) => r.id === id)?.name);
+  const roleName = (id: unknown) => {
+    const name = roles.data.find((role) => Number(role.id) === Number(id))?.name;
+    if (name === 'admin') return 'Quản trị viên';
+    if (name === 'doctor') return 'Bác sĩ';
+    if (name === 'patient') return 'Bệnh nhân';
+    return label(name);
+  };
+  const isDoctor = (row: Row) => row.base_role === 'doctor';
   const roleField: Field = {
     name: 'role_id',
     label: 'Vai trò',
@@ -152,14 +154,14 @@ export function UsersPage() {
   if (filter) params.set('role_id', filter);
   if (query) params.set('keyword', query);
   return (
-    <div className="users-page">
+    <div className="users-page" ref={pageRef}>
       <PageHeader
         eyebrow="QUẢN TRỊ HỆ THỐNG"
         title="Tài khoản"
-        description="Quản lý người dùng, trạng thái truy cập và phân công nhân viên."
+        description="Tra cứu tài khoản, cập nhật trạng thái và phân công bác sĩ."
         actions={
           can('POST','/auth/admin/create-staff') ? <Button disabled={!ready} onClick={() => setStaff(true)}>
-            Thêm nhân viên
+            Thêm bác sĩ
           </Button> : undefined
         }
       />
@@ -179,7 +181,7 @@ export function UsersPage() {
             <option value="">Tất cả vai trò</option>
             {roles.data.map((r) => (
               <option key={String(r.id)} value={String(r.id)}>
-                {String(r.name)}
+                {roleName(r.id)}
               </option>
             ))}
           </select>
@@ -190,14 +192,18 @@ export function UsersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             maxLength={150}
+            placeholder="Nhập tên hoặc số điện thoại"
           />
         </label>
         <Button type="submit" variant="secondary">
           Tìm kiếm
         </Button>
+        {(filter || query) ? <Button type="button" variant="quiet" onClick={() => { setFilter(''); setSearch(''); setQuery(''); }}>
+          Xóa bộ lọc
+        </Button> : null}
       </form>
       <ResourcePanel
-        key={`${params.toString()}-${pageSize}`}
+        key={params.toString()}
         title="Danh sách tài khoản"
         path="/admin/users"
         listPath={`/admin/users?${params}`}
@@ -206,6 +212,7 @@ export function UsersPage() {
         fields={fields}
         refreshKey={revision}
         canCreate={ready}
+        createLabel="Thêm tài khoản"
         canDelete={(row) => row.user_id !== session?.user.user_id}
         columns={[
           { key: 'full_name', label: 'HỌ TÊN' },
@@ -232,7 +239,7 @@ export function UsersPage() {
             {can('GET', `/admin/users/${rowId(row)}`) ? <Button variant="quiet" size="small" onClick={() => setDetail(row)}>
               Chi tiết
             </Button> : null}
-            {roleName(row.role_id) !== 'patient' && can('PUT', `/admin/users/${rowId(row)}/assign`) ? (
+            {isDoctor(row) && can('PUT', `/admin/users/${rowId(row)}/assign`) ? (
               <Button
                 variant="quiet"
                 size="small"
@@ -247,14 +254,15 @@ export function UsersPage() {
       />
       {staff ? (
         <Editor
-          title="Thêm nhân viên"
+          title="Thêm bác sĩ"
           fields={[
             ...accountFields,
             {
               ...roleField,
-              choices: roleField.choices?.filter(
-                (option) => option.label !== 'patient',
-              ),
+              choices: roleField.choices?.filter((option) => {
+                const role = roles.data.find((item) => String(item.id) === option.value);
+                return role?.name === 'doctor' || role?.actor_type === 'doctor';
+              }),
             },
             ...assignmentFields,
           ]}

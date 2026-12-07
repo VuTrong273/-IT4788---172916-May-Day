@@ -1,25 +1,57 @@
 import { canOpenMobilePage } from "@/features/navigation/workspace-navigation";
-import { useState } from "react";
-import { router } from "expo-router";
+import { useCallback, useState } from "react";
+import * as ImagePicker from "expo-image-picker";
+import { router, useFocusEffect } from "expo-router";
 import {
+  ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { typography } from "@/constants/typography";
 import { appColors } from "@/constants/app-theme";
-import { roleLabels } from "@/features/auth/roles";
 import { clearAuthenticatedSession } from "@/features/auth/sign-out";
 import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
-import { getDemoRole } from "@/features/navigation/feature-routes";
+import { avatarSource, uploadAvatar, validateAvatar } from "@/features/profile/avatar-api";
 
 export default function AccountScreen() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
   const session = useAuthenticatedSession();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [avatarAvailable, setAvatarAvailable] = useState(true);
+  const [avatarVersion, setAvatarVersion] = useState(0);
+  const [isAvatarSaving, setIsAvatarSaving] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+
+  useFocusEffect(useCallback(() => {
+    setAvatarVersion(Date.now());
+    setAvatarAvailable(true);
+  }, []));
+
+  async function changeAvatar() {
+    if (!session || isAvatarSaving) return;
+    setAvatarError("");
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      const validation = validateAvatar(asset);
+      if (validation) { setAvatarError(validation); return; }
+      setIsAvatarSaving(true);
+      await uploadAvatar(session, asset);
+      setAvatarAvailable(true);
+      setAvatarVersion(Date.now());
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : "Không cập nhật được ảnh đại diện.");
+    } finally { setIsAvatarSaving(false); }
+  }
 
   async function handleLogout() {
     if (!session || isLoggingOut) return;
@@ -42,12 +74,11 @@ export default function AccountScreen() {
 
   if (!session) return <SafeAreaView style={styles.safeArea} />;
 
-  const role = getDemoRole(session.user);
   const links = [
     {
-      title: "Chi tiết hồ sơ",
+      title: "Hồ sơ cá nhân",
       glyph: "◎",
-      description: "Xem và cập nhật thông tin cá nhân",
+      description: "Xem và chỉnh sửa thông tin của bạn",
       href: "/profile" as const,
     },
     {
@@ -66,25 +97,24 @@ export default function AccountScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>MAY DAY / CÁ NHÂN</Text>
-        <Text style={styles.title}>Thông tin cá nhân</Text>
+      <ScrollView contentContainerStyle={[styles.content, isWide && styles.contentWide]}>
+        <Text style={styles.title}>Tài khoản</Text>
         <View style={styles.identityCard}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Thay ảnh đại diện" accessibilityState={{ disabled: isAvatarSaving }} disabled={isAvatarSaving} onPress={() => void changeAvatar()} style={styles.avatarControl}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
+            {avatarAvailable && avatarSource(session, avatarVersion)
+              ? <Image source={avatarSource(session, avatarVersion)} style={styles.avatarImage} onError={() => setAvatarAvailable(false)} />
+              : <Text style={styles.avatarText}>
               {session.user.full_name.trim().charAt(0).toUpperCase()}
-            </Text>
+            </Text>}
           </View>
-          <View style={styles.identityCopy}>
-            <Text style={styles.fullName}>{session.user.full_name}</Text>
-            <Text style={styles.phone}>{session.user.phone}</Text>
-            <Text style={styles.role}>
-              {role ? roleLabels[role] : "Thành viên"}
-            </Text>
-          </View>
+          <View style={styles.editBadge}><Text style={styles.editGlyph}>✎</Text></View>
+          </Pressable>
+          {isAvatarSaving && <ActivityIndicator color={appColors.primary} style={styles.avatarSpinner} />}
+          {!!avatarError && <Text style={styles.avatarError}>{avatarError}</Text>}
         </View>
 
-        <Text style={styles.sectionTitle}>Hồ sơ và bảo mật</Text>
+        <Text style={styles.sectionTitle}>Quản lý tài khoản</Text>
         <View style={styles.links}>
           {links
             .filter((link) => canOpenMobilePage(session, link.href))
@@ -134,60 +164,49 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     width: "100%",
-    maxWidth: 680,
+    maxWidth: 780,
     alignSelf: "center",
     paddingHorizontal: 22,
     paddingTop: 32,
     paddingBottom: 40,
   },
-  eyebrow: {
-    color: appColors.primary,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.1,
-    fontFamily: typography.medium,
-  },
+  contentWide: { paddingHorizontal: 32 },
   title: {
-    marginTop: 12,
+    marginTop: 0,
     color: appColors.ink,
     fontSize: 30,
     fontWeight: "800",
     fontFamily: typography.extraBold,
   },
   identityCard: {
-    marginTop: 25,
-    flexDirection: "row",
+    marginTop: 18,
+    flexDirection: "column",
     alignItems: "center",
-    gap: 16,
-    borderRadius: 20,
-    backgroundColor: appColors.primaryDark,
-    padding: 20,
+    paddingVertical: 14,
   },
+  avatarControl: { width: 104, height: 104 },
   avatar: {
-    width: 52,
-    height: 52,
+    width: 96,
+    height: 96,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
-    backgroundColor: "#277A65",
+    borderRadius: 48,
+    backgroundColor: "#E7F3F5",
+    overflow: "hidden",
   },
+  avatarImage: { width: 96, height: 96, borderRadius: 48 },
+  editBadge: { position: "absolute", right: 0, bottom: 0, width: 32, height: 32, borderRadius: 16, backgroundColor: appColors.primary, borderWidth: 2, borderColor: appColors.surface, alignItems: "center", justifyContent: "center" },
+  editGlyph: { color: appColors.surface, fontSize: 19, lineHeight: 24 },
+  avatarSpinner: { marginTop: 4 },
+  avatarError: { color: "#B42318", textAlign: "center", fontSize: 13 },
   avatarText: {
-    color: appColors.surface,
+    color: appColors.primary,
     fontSize: 22,
     fontWeight: "800",
     fontFamily: typography.extraBold,
   },
-  identityCopy: { flex: 1 },
-  fullName: {
-    color: appColors.surface,
-    fontSize: 19,
-    fontWeight: "800",
-    fontFamily: typography.extraBold,
-  },
-  phone: { color: "#FFFFFF", marginTop: 6, fontSize: 14, fontFamily: typography.regular },
-  role: { marginTop: 5, color: "#C9E7D9", fontSize: 13 },
   sectionTitle: {
-    marginTop: 30,
+    marginTop: 22,
     marginBottom: 13,
     color: appColors.ink,
     fontSize: 18,

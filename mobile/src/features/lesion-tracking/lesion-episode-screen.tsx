@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,16 +8,16 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { appColors } from '@/constants/app-theme';
-import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
-import { LesionDetails } from './lesion-details';
-import type { PatientHistoryItem } from '@/features/doctor/medical-records-api';
-import { medicalRecordsApi } from '@/features/doctor/medical-records-api';
-import { getDemoRole } from '@/features/navigation/feature-routes';
-import { canAccess } from '@/features/auth/permissions';
+import { appColors } from "@/constants/app-theme";
+import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
+import { LesionDetails } from "./lesion-details";
+import type { PatientHistoryItem } from "@/features/doctor/medical-records-api";
+import { medicalRecordsApi } from "@/features/doctor/medical-records-api";
+import { getDemoRole } from "@/features/navigation/feature-routes";
+import { canAccess } from "@/features/auth/permissions";
 import {
   lesionEpisodesApi,
   sortLesionEpisodesChronologically,
@@ -25,11 +25,19 @@ import {
   type LesionEpisode,
   type LesionEpisodeInput,
   type LesionEpisodeUpdate,
-} from '@/features/lesion-tracking/lesion-episodes-api';
-import { fontSizes, typography } from '@/constants/typography';
+} from "@/features/lesion-tracking/lesion-episodes-api";
+import { fontSizes, typography } from "@/constants/typography";
+import { DatePickerField } from "@/features/uas7/date-picker-field";
 
-const dangerColor = '#B42318';
-const successColor = '#147D64';
+const dangerColor = "#B42318";
+const successColor = "#147D64";
+const contextOptions = [
+  { value: "sau_an", label: "Sau ăn" },
+  { value: "van_dong", label: "Sau vận động" },
+  { value: "stress", label: "Căng thẳng" },
+  { value: "thoi_tiet", label: "Thời tiết thay đổi" },
+  { value: "khong_ro", label: "Không rõ" },
+] as const;
 
 type Props = {
   medicalRecordId?: string;
@@ -44,33 +52,33 @@ type EpisodeDraft = {
   contextOther: string;
   medicationName: string;
   medicationTakenAgo: string;
-  medicationUnit: 'minute' | 'hour' | 'day' | '';
+  medicationUnit: "minute" | "hour" | "day" | "";
   description: string;
 };
 
-const emptyDraft = (medicalRecordId = ''): EpisodeDraft => ({
+const emptyDraft = (medicalRecordId = ""): EpisodeDraft => ({
   medicalRecordId,
-  name: '',
-  occurredAt: '',
-  contextTags: '',
-  contextOther: '',
-  medicationName: '',
-  medicationTakenAgo: '',
-  medicationUnit: '',
-  description: '',
+  name: "Đợt tổn thương",
+  occurredAt: isoInput(new Date().toISOString()),
+  contextTags: "",
+  contextOther: "",
+  medicationName: "",
+  medicationTakenAgo: "",
+  medicationUnit: "",
+  description: "",
 });
 
 function isoInput(value: string | null): string {
-  if (!value) return '';
+  if (!value) return "";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
+  if (Number.isNaN(date.getTime())) return "";
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 }
 
 function serializeDraft(draft: EpisodeDraft): LesionEpisodeInput {
   const tags = draft.contextTags
-    .split(',')
+    .split(",")
     .map((tag) => tag.trim())
     .filter(Boolean);
   const occurredAt = draft.occurredAt ? new Date(draft.occurredAt) : null;
@@ -78,7 +86,9 @@ function serializeDraft(draft: EpisodeDraft): LesionEpisodeInput {
     medical_record_id: draft.medicalRecordId,
     name: draft.name.trim(),
     occurred_at: occurredAt
-      ? Number.isNaN(occurredAt.getTime()) ? draft.occurredAt : occurredAt.toISOString()
+      ? Number.isNaN(occurredAt.getTime())
+        ? draft.occurredAt
+        : occurredAt.toISOString()
       : null,
     context_tags: tags.length ? JSON.stringify(tags) : null,
     context_other: draft.contextOther.trim() || null,
@@ -90,61 +100,80 @@ function serializeDraft(draft: EpisodeDraft): LesionEpisodeInput {
 }
 
 function draftFromEpisode(episode: LesionEpisode): EpisodeDraft {
-  let contextTags = episode.context_tags ?? '';
+  let contextTags = episode.context_tags ?? "";
   if (contextTags) {
     try {
       const parsed: unknown = JSON.parse(contextTags);
-      if (Array.isArray(parsed) && parsed.every((tag) => typeof tag === 'string')) {
-        contextTags = parsed.join(', ');
+      if (
+        Array.isArray(parsed) &&
+        parsed.every((tag) => typeof tag === "string")
+      ) {
+        contextTags = parsed.join(", ");
       }
-    } catch {
-      // Keep the exact server value visible if the stored JSON string is malformed.
-    }
+    } catch {}
   }
   return {
     medicalRecordId: episode.medical_record_id,
     name: episode.name,
     occurredAt: isoInput(episode.occurred_at),
     contextTags,
-    contextOther: episode.context_other ?? '',
-    medicationName: episode.medication_name ?? '',
-    medicationTakenAgo: episode.medication_taken_ago ?? '',
-    medicationUnit: episode.medication_unit ?? '',
-    description: episode.description ?? '',
+    contextOther: episode.context_other ?? "",
+    medicationName: episode.medication_name ?? "",
+    medicationTakenAgo: episode.medication_taken_ago ?? "",
+    medicationUnit: episode.medication_unit ?? "",
+    description: episode.description ?? "",
   };
 }
 
 function dateLabel(value: string | null): string {
-  if (!value) return 'Chưa ghi nhận thời điểm';
+  if (!value) return "Chưa chọn ngày";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? 'Thời điểm do máy chủ trả về không hợp lệ'
-    : date.toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
+    ? "Không hiển thị được ngày"
+    : date.toLocaleString("vi-VN", { dateStyle: "medium", timeStyle: "short" });
 }
 
 function displayTags(value: string | null): string {
-  if (!value) return 'Chưa ghi nhận';
+  if (!value) return "Chưa ghi nhận";
   try {
     const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed) && parsed.every((tag) => typeof tag === 'string')) {
-      return parsed.join(', ') || 'Chưa ghi nhận';
+    if (
+      Array.isArray(parsed) &&
+      parsed.every((tag) => typeof tag === "string")
+    ) {
+      return (
+        parsed
+          .map(
+            (tag) =>
+              contextOptions.find((option) => option.value === tag)?.label ??
+              tag,
+          )
+          .join(", ") || "Chưa ghi nhận"
+      );
     }
-  } catch {
-    // Keep an unrecognized service value visible instead of hiding it.
-  }
+  } catch {}
   return value;
 }
 
-export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = false }: Props) {
+export function LesionEpisodeScreen({
+  medicalRecordId,
+  recordLinkedReadOnly = false,
+}: Props) {
   const session = useAuthenticatedSession();
   const role = session ? getDemoRole(session.user) : null;
-  const patientView = role === 'patient' && !recordLinkedReadOnly;
+  const patientView = role === "patient" && !recordLinkedReadOnly;
   const recordIdIsValid = !!medicalRecordId && /^\d+$/.test(medicalRecordId);
   const [records, setRecords] = useState<PatientHistoryItem[]>([]);
-  const [selectedRecordId, setSelectedRecordId] = useState(medicalRecordId ?? '');
+  const [selectedRecordId, setSelectedRecordId] = useState(
+    medicalRecordId ?? "",
+  );
   const [episodes, setEpisodes] = useState<LesionEpisode[]>([]);
-  const [selectedEpisode, setSelectedEpisode] = useState<LesionEpisode | null>(null);
-  const [draft, setDraft] = useState<EpisodeDraft>(() => emptyDraft(medicalRecordId ?? ''));
+  const [selectedEpisode, setSelectedEpisode] = useState<LesionEpisode | null>(
+    null,
+  );
+  const [draft, setDraft] = useState<EpisodeDraft>(() =>
+    emptyDraft(medicalRecordId ?? ""),
+  );
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -157,67 +186,112 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const load = useCallback(async (active: () => boolean) => {
-    if (!session) return;
-    if (recordLinkedReadOnly && (!recordIdIsValid || (role !== 'doctor' && role !== 'admin'))) {
-      setError('Bệnh án hoặc quyền truy cập không hợp lệ.');
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setHistoryError(null);
-    setSuccess(null);
-    const episodeRequest = patientView
-      ? lesionEpisodesApi.listMine(session, selectedRecordId || undefined)
-      : lesionEpisodesApi.listByRecord(session, medicalRecordId ?? '');
-    const historyRequest = patientView
-      ? medicalRecordsApi.history(session, session.user.user_id)
-      : Promise.resolve([] as PatientHistoryItem[]);
-    if (patientView) setHistoryLoading(true);
-
-    const [episodeResult, historyResult] = await Promise.allSettled([
-      episodeRequest,
-      historyRequest,
-    ]);
-    if (!active()) return;
-    if (episodeResult.status === 'fulfilled') {
-      setEpisodes(sortLesionEpisodesChronologically(episodeResult.value));
-      setError(null);
-    } else {
-      setEpisodes([]);
-      setError(episodeResult.reason instanceof Error
-        ? episodeResult.reason.message
-        : 'Không tải được các đợt tổn thương từ máy chủ.');
-    }
-    if (patientView) {
-      if (historyResult.status === 'fulfilled') {
-        setRecords(historyResult.value);
-        setHistoryError(null);
-      } else {
-        setRecords([]);
-        setHistoryError(historyResult.reason instanceof Error
-          ? historyResult.reason.message
-          : 'Không tải được danh sách bệnh án.');
+  const load = useCallback(
+    async (active: () => boolean) => {
+      if (!session) return;
+      if (
+        recordLinkedReadOnly &&
+        (!recordIdIsValid || (role !== "doctor" && role !== "admin"))
+      ) {
+        setError("Bệnh án hoặc quyền truy cập không hợp lệ.");
+        return;
       }
-      setHistoryLoading(false);
-    }
-    setLoading(false);
-  }, [session, role, recordLinkedReadOnly, recordIdIsValid, patientView, selectedRecordId, medicalRecordId]);
+      setLoading(true);
+      setError(null);
+      setHistoryError(null);
+      setSuccess(null);
+      const episodeRequest = patientView
+        ? selectedRecordId
+          ? lesionEpisodesApi.listMine(session, selectedRecordId)
+          : Promise.resolve([] as LesionEpisode[])
+        : lesionEpisodesApi.listByRecord(session, medicalRecordId ?? "");
+      const historyRequest = patientView
+        ? medicalRecordsApi.history(session, session.user.user_id)
+        : Promise.resolve([] as PatientHistoryItem[]);
+      if (patientView) setHistoryLoading(true);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    void load(() => active);
-    return () => { active = false; };
-  }, [load]));
+      const [episodeResult, historyResult] = await Promise.allSettled([
+        episodeRequest,
+        historyRequest,
+      ]);
+      if (!active()) return;
+      if (episodeResult.status === "fulfilled") {
+        setEpisodes(sortLesionEpisodesChronologically(episodeResult.value));
+        setError(null);
+      } else {
+        setEpisodes([]);
+        setError(
+          episodeResult.reason instanceof Error
+            ? episodeResult.reason.message
+            : "Không tải được các đợt tổn thương từ máy chủ.",
+        );
+      }
+      if (patientView) {
+        if (historyResult.status === "fulfilled") {
+          setRecords(historyResult.value);
+          setSelectedRecordId((current) => {
+            if (
+              historyResult.value.some(
+                (record) => String(record.medical_record_id) === current,
+              )
+            )
+              return current;
+            const preferred =
+              historyResult.value.find(
+                (record) => record.followup_active !== false,
+              ) ?? historyResult.value[0];
+            return preferred ? String(preferred.medical_record_id) : "";
+          });
+          setHistoryError(null);
+        } else {
+          setRecords([]);
+          setHistoryError(
+            historyResult.reason instanceof Error
+              ? historyResult.reason.message
+              : "Không tải được danh sách bệnh án.",
+          );
+        }
+        setHistoryLoading(false);
+      }
+      setLoading(false);
+    },
+    [
+      session,
+      role,
+      recordLinkedReadOnly,
+      recordIdIsValid,
+      patientView,
+      selectedRecordId,
+      medicalRecordId,
+    ],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void load(() => active);
+      return () => {
+        active = false;
+      };
+    }, [load]),
+  );
 
   const editableRecordIds = useMemo(
-    () => new Set(records.filter((record) => record.followup_active !== false)
-      .map((record) => String(record.medical_record_id))),
+    () =>
+      new Set(
+        records
+          .filter((record) => record.followup_active !== false)
+          .map((record) => String(record.medical_record_id)),
+      ),
     [records],
   );
   const selectedRecordIsEditable = editableRecordIds.has(draft.medicalRecordId);
+  const canCreateForSelectedRecord = editableRecordIds.has(selectedRecordId);
 
-  function updateDraft<K extends keyof EpisodeDraft>(key: K, value: EpisodeDraft[K]) {
+  function updateDraft<K extends keyof EpisodeDraft>(
+    key: K,
+    value: EpisodeDraft[K],
+  ) {
     setDraft((current) => ({ ...current, [key]: value }));
     setFormError(null);
   }
@@ -238,9 +312,11 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
       const detail = await lesionEpisodesApi.get(session, episode.episode_id);
       setSelectedEpisode(detail);
     } catch (requestError) {
-      setDetailError(requestError instanceof Error
-        ? requestError.message
-        : 'Không tải được chi tiết đợt tổn thương.');
+      setDetailError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Không tải được chi tiết đợt tổn thương.",
+      );
     }
   }
 
@@ -253,7 +329,7 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
       return;
     }
     if (!selectedRecordIsEditable) {
-      setFormError('Chỉ có thể ghi nhận vào bệnh án đang chờ hoặc đang khám do máy chủ trả về.');
+      setFormError("Hãy chọn bệnh án đang được theo dõi để lưu ghi nhận.");
       return;
     }
     setSaving(true);
@@ -261,14 +337,18 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
     setSuccess(null);
     try {
       const created = await lesionEpisodesApi.create(session, input);
-      setEpisodes((current) => sortLesionEpisodesChronologically([...current, created]));
+      setEpisodes((current) =>
+        sortLesionEpisodesChronologically([...current, created]),
+      );
       setCreating(false);
       setDraft(emptyDraft(selectedRecordId));
-      setSuccess('Máy chủ đã xác nhận ghi nhận đợt tổn thương.');
+      setSuccess("Đã lưu ghi nhận của bạn.");
     } catch (requestError) {
-      setFormError(requestError instanceof Error
-        ? requestError.message
-        : 'Không thể lưu đợt tổn thương. Bản nháp vẫn được giữ lại.');
+      setFormError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Chưa lưu được. Nội dung bạn vừa điền vẫn còn ở đây để thử lại.",
+      );
     } finally {
       setSaving(false);
     }
@@ -276,7 +356,10 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
 
   async function submitUpdate() {
     if (!session || !selectedEpisode) return;
-    const input = serializeDraft({ ...draft, medicalRecordId: selectedEpisode.medical_record_id });
+    const input = serializeDraft({
+      ...draft,
+      medicalRecordId: selectedEpisode.medical_record_id,
+    });
     const invalid = validateLesionEpisodeInput(input);
     if (invalid) {
       setFormError(invalid);
@@ -296,18 +379,28 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
     setFormError(null);
     setSuccess(null);
     try {
-      const updated = await lesionEpisodesApi.update(session, selectedEpisode.episode_id, update);
+      const updated = await lesionEpisodesApi.update(
+        session,
+        selectedEpisode.episode_id,
+        update,
+      );
       setSelectedEpisode(updated);
-      setEpisodes((current) => sortLesionEpisodesChronologically(
-        current.map((episode) => episode.episode_id === updated.episode_id ? updated : episode),
-      ));
+      setEpisodes((current) =>
+        sortLesionEpisodesChronologically(
+          current.map((episode) =>
+            episode.episode_id === updated.episode_id ? updated : episode,
+          ),
+        ),
+      );
       setDraft(draftFromEpisode(updated));
       setEditing(false);
-      setSuccess('Máy chủ đã xác nhận cập nhật đợt tổn thương.');
+      setSuccess("Đã lưu thay đổi.");
     } catch (requestError) {
-      setFormError(requestError instanceof Error
-        ? requestError.message
-        : 'Không thể cập nhật. Bản nháp vẫn được giữ lại.');
+      setFormError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Chưa lưu được thay đổi. Nội dung bạn vừa sửa vẫn còn ở đây.",
+      );
     } finally {
       setSaving(false);
     }
@@ -320,27 +413,35 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
     setSuccess(null);
     try {
       await lesionEpisodesApi.remove(session, selectedEpisode.episode_id);
-      setEpisodes((current) => current.filter((episode) => episode.episode_id !== selectedEpisode.episode_id));
+      setEpisodes((current) =>
+        current.filter(
+          (episode) => episode.episode_id !== selectedEpisode.episode_id,
+        ),
+      );
       setSelectedEpisode(null);
       setEditing(false);
       setConfirmingDelete(false);
-      setSuccess('Máy chủ đã xác nhận xóa đợt tổn thương.');
+      setSuccess("Đã xóa ghi nhận.");
     } catch (requestError) {
-      setFormError(requestError instanceof Error
-        ? requestError.message
-        : 'Không thể xóa đợt tổn thương.');
+      setFormError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Không thể xóa đợt tổn thương.",
+      );
     } finally {
       setSaving(false);
     }
   }
 
   if (!session) return <SafeAreaView style={styles.safeArea} />;
-  if (!patientView && role !== 'doctor' && role !== 'admin') {
+  if (!patientView && role !== "doctor" && role !== "admin") {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.content}>
           <Text style={styles.title}>Không thể mở trang theo dõi</Text>
-          <Text style={styles.body}>Tài khoản này không có luồng theo dõi tổn thương được cấp.</Text>
+          <Text style={styles.body}>
+            Tài khoản của bạn chưa được sử dụng tính năng theo dõi tổn thương.
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -350,7 +451,9 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.content}>
           <Text style={styles.title}>Cần mở từ bệnh án</Text>
-          <Text style={styles.body}>Bác sĩ và quản trị viên chỉ xem được tổn thương theo bệnh án được máy chủ cho phép.</Text>
+          <Text style={styles.body}>
+            Hãy mở một bệnh án để xem các ghi nhận tổn thương của người bệnh.
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -366,36 +469,50 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
   }
 
   const recordsForFilter = records;
-  const canCreate = canAccess(session,'POST','/lesion-episodes') && patientView && selectedRecordIsEditable;
-  const canEditSelected = patientView && !!selectedEpisode && records.some(record => String(record.medical_record_id) === selectedEpisode.medical_record_id && record.followup_active !== false);
+  const canCreate =
+    canAccess(session, "POST", "/lesion-episodes") &&
+    patientView &&
+    canCreateForSelectedRecord;
+  const canEditSelected =
+    patientView &&
+    !!selectedEpisode &&
+    records.some(
+      (record) =>
+        String(record.medical_record_id) ===
+          selectedEpisode.medical_record_id && record.followup_active !== false,
+    );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.eyebrow}>MAY DAY / THEO DÕI</Text>
+    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.eyebrow}>THEO DÕI SỨC KHỎE</Text>
         <Text style={styles.title}>Đợt tổn thương</Text>
         <Text style={styles.body}>
           {patientView
-            ? 'Ghi nhận và xem lại các đợt theo dõi được lưu từ tài khoản của bạn.'
-            : `Các đợt tổn thương gắn với bệnh án #${medicalRecordId}; dữ liệu chỉ đọc.`}
+            ? "Ghi lại thời điểm xuất hiện tổn thương để bạn và bác sĩ dễ theo dõi."
+            : `Các ghi nhận của bệnh án #${medicalRecordId}.`}
         </Text>
 
         {patientView ? (
           <View style={styles.card}>
             <Text style={styles.label}>BỆNH ÁN</Text>
-            <Text style={styles.body}>Chọn bệnh án để lọc, hoặc để trống để dùng danh sách do máy chủ trả về.</Text>
-            {historyLoading ? <ActivityIndicator color={appColors.primary} style={styles.spinner} /> : null}
-            {historyError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{historyError}</Text> : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setSelectedRecordId('');
-                setSelectedEpisode(null);
-                if (creating) updateDraft('medicalRecordId', '');
-              }}
-              style={[styles.choice, !selectedRecordId && styles.choiceSelected]}>
-              <Text style={[styles.choiceText, !selectedRecordId && styles.choiceTextSelected]}>Tất cả theo mặc định của máy chủ</Text>
-            </Pressable>
+            <Text style={styles.body}>
+              Chọn bệnh án bạn muốn theo dõi.
+            </Text>
+            {historyLoading ? (
+              <ActivityIndicator
+                color={appColors.primary}
+                style={styles.spinner}
+              />
+            ) : null}
+            {historyError ? (
+              <Text accessibilityLiveRegion="polite" style={styles.error}>
+                {historyError}
+              </Text>
+            ) : null}
             {recordsForFilter.map((record) => {
               const value = String(record.medical_record_id);
               const selected = value === selectedRecordId;
@@ -407,17 +524,30 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
                   onPress={() => {
                     setSelectedRecordId(value);
                     setSelectedEpisode(null);
-                    if (creating) updateDraft('medicalRecordId', value);
+                    if (creating) updateDraft("medicalRecordId", value);
                   }}
-                  style={[styles.choice, selected && styles.choiceSelected]}>
-                  <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>
-                    Bệnh án #{value} · {record.status === 'pending' ? 'Chờ khám' : record.status === 'in_progress' ? 'Đang khám' : 'Đã hoàn tất'}
+                  style={[styles.choice, selected && styles.choiceSelected]}
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      selected && styles.choiceTextSelected,
+                    ]}
+                  >
+                    Bệnh án #{value} ·{" "}
+                    {record.status === "pending"
+                      ? "Chờ khám"
+                      : record.status === "in_progress"
+                        ? "Đang khám"
+                        : "Đã hoàn tất"}
                   </Text>
                 </Pressable>
               );
             })}
             {!historyLoading && !historyError && records.length === 0 ? (
-              <Text style={styles.muted}>Máy chủ chưa trả về bệnh án nào để chọn.</Text>
+              <Text style={styles.muted}>
+                Bạn chưa có bệnh án để theo dõi.
+              </Text>
             ) : null}
           </View>
         ) : null}
@@ -425,80 +555,156 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
         {patientView ? (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Ghi nhận đợt mới</Text>
-            <Text style={styles.body}>Yêu cầu ghi nhận chỉ được xác nhận sau khi máy chủ trả thành công.</Text>
+            <Text style={styles.body}>Lưu lại khi bạn thấy tổn thương xuất hiện hoặc thay đổi.</Text>
             {!creating ? (
               <ActionButton
-                label="Tạo ghi nhận"
+                label="Ghi nhận đợt mới"
                 disabled={!canCreate}
-                onPress={() => { setCreating(true); setDraft(emptyDraft(selectedRecordId)); setFormError(null); }}
+                onPress={() => {
+                  setCreating(true);
+                  setDraft(emptyDraft(selectedRecordId));
+                  setFormError(null);
+                }}
               />
             ) : (
               <EpisodeForm
                 draft={draft}
                 error={formError}
                 saving={saving}
-                submitLabel="Lưu đợt tổn thương"
+                submitLabel="Lưu ghi nhận"
                 onChange={updateDraft}
-                onCancel={() => { setCreating(false); setFormError(null); }}
+                onCancel={() => {
+                  setCreating(false);
+                  setFormError(null);
+                }}
                 onSubmit={() => void submitCreate()}
               />
             )}
             {!canCreate ? (
-              <Text style={styles.muted}>Chọn bệnh án ở trạng thái chờ khám hoặc đang khám từ danh sách trả về để ghi nhận.</Text>
+              <Text style={styles.muted}>
+                Hãy chọn bệnh án đang được theo dõi để ghi nhận.
+              </Text>
             ) : null}
           </View>
         ) : null}
 
-        {success ? <Text accessibilityLiveRegion="polite" style={styles.success}>{success}</Text> : null}
-        {loading ? <ActivityIndicator color={appColors.primary} style={styles.spinner} /> : null}
+        {success ? (
+          <Text accessibilityLiveRegion="polite" style={styles.success}>
+            {success}
+          </Text>
+        ) : null}
+        {loading ? (
+          <ActivityIndicator color={appColors.primary} style={styles.spinner} />
+        ) : null}
         {error ? (
           <View accessibilityLiveRegion="polite" style={styles.message}>
             <Text style={styles.error}>{error}</Text>
-            <ActionButton label="Tải lại từ máy chủ" onPress={() => void load(() => true)} />
+            <ActionButton
+              label="Thử tải lại"
+              onPress={() => void load(() => true)}
+            />
           </View>
         ) : null}
         {!loading && !error && episodes.length === 0 ? (
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Chưa có đợt tổn thương</Text>
-            <Text style={styles.body}>Danh sách trống theo phản hồi hiện tại của máy chủ.</Text>
+            <Text style={styles.sectionTitle}>Chưa có ghi nhận nào</Text>
+            <Text style={styles.body}>
+              {patientView
+                ? "Khi bạn lưu một đợt mới, ghi nhận sẽ xuất hiện ở đây."
+                : "Bệnh án này chưa có ghi nhận tổn thương."}
+            </Text>
           </View>
         ) : null}
         {episodes.map((episode) => (
           <View key={episode.episode_id} style={styles.episodeCard}>
             <Text style={styles.episodeTitle}>{episode.name}</Text>
             <Text style={styles.label}>{dateLabel(episode.occurred_at)}</Text>
-            <Text style={styles.muted}>Bệnh án #{episode.medical_record_id}</Text>
-            <ActionButton label={`Xem chi tiết: ${episode.name}`} onPress={() => void openDetails(episode)} />
+            <Text style={styles.muted}>
+              Bệnh án #{episode.medical_record_id}
+            </Text>
+            <ActionButton
+              label={`Xem ghi nhận ${dateLabel(episode.occurred_at)}`}
+              onPress={() => void openDetails(episode)}
+            />
           </View>
         ))}
 
-        {detailError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{detailError}</Text> : null}
+        {detailError ? (
+          <Text accessibilityLiveRegion="polite" style={styles.error}>
+            {detailError}
+          </Text>
+        ) : null}
         {selectedEpisode ? (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{selectedEpisode.name}</Text>
-            <Text style={styles.label}>THỜI ĐIỂM</Text>
-            <Text style={styles.body}>{dateLabel(selectedEpisode.occurred_at)}</Text>
-            <Text style={styles.label}>BỐI CẢNH</Text>
-            <Text style={styles.body}>{displayTags(selectedEpisode.context_tags)}</Text>
-            <Text style={styles.body}>{selectedEpisode.context_other || 'Không có bối cảnh khác được ghi nhận.'}</Text>
+            <Text style={styles.label}>NGÀY XUẤT HIỆN</Text>
+            <Text style={styles.body}>
+              {dateLabel(selectedEpisode.occurred_at)}
+            </Text>
+            <Text style={styles.label}>ĐIỀU BẠN NHỚ ĐƯỢC</Text>
+            <Text style={styles.body}>
+              {displayTags(selectedEpisode.context_tags)}
+            </Text>
+            {selectedEpisode.context_other ? (
+              <Text style={styles.body}>{selectedEpisode.context_other}</Text>
+            ) : null}
             <Text style={styles.label}>THUỐC ĐÃ DÙNG</Text>
             <Text style={styles.body}>
-              {[selectedEpisode.medication_name, selectedEpisode.medication_taken_ago, selectedEpisode.medication_unit]
-                .filter(Boolean).join(' · ') || 'Không có thuốc được ghi nhận.'}
+              {[
+                selectedEpisode.medication_name,
+                selectedEpisode.medication_taken_ago,
+                selectedEpisode.medication_unit,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Chưa ghi thuốc đã dùng"}
             </Text>
-            <Text style={styles.label}>MÔ TẢ</Text>
-            <Text style={styles.body}>{selectedEpisode.description || 'Không có mô tả được ghi nhận.'}</Text>
-            <LesionDetails key={selectedEpisode.episode_id} session={session} episodeId={selectedEpisode.episode_id} canEdit={canEditSelected} />
+            <Text style={styles.label}>GHI CHÚ</Text>
+            <Text style={styles.body}>
+              {selectedEpisode.description || "Chưa có ghi chú"}
+            </Text>
+            <LesionDetails
+              key={selectedEpisode.episode_id}
+              session={session}
+              episodeId={selectedEpisode.episode_id}
+              canEdit={canEditSelected}
+            />
             {canEditSelected && !editing ? (
               <>
-                {canAccess(session,'PATCH',`/lesion-episodes/${selectedEpisode.episode_id}`) ? <ActionButton label="Chỉnh sửa" onPress={beginEdit} /> : null}
-                {canAccess(session,'DELETE',`/lesion-episodes/${selectedEpisode.episode_id}`) && (confirmingDelete ? (
-                  <View style={styles.confirmBox}>
-                    <Text style={styles.error}>Xóa đợt này cùng các vị trí và ảnh liên quan theo quy tắc máy chủ?</Text>
-                    <ActionButton label={saving ? 'Đang xóa…' : 'Xác nhận xóa'} disabled={saving} destructive onPress={() => void submitDelete()} />
-                    <TextButton label="Hủy" onPress={() => setConfirmingDelete(false)} />
-                  </View>
-                ) : <ActionButton label="Xóa" destructive onPress={() => setConfirmingDelete(true)} />)}
+                {canAccess(
+                  session,
+                  "PATCH",
+                  `/lesion-episodes/${selectedEpisode.episode_id}`,
+                ) ? (
+                  <ActionButton label="Chỉnh sửa" onPress={beginEdit} />
+                ) : null}
+                {canAccess(
+                  session,
+                  "DELETE",
+                  `/lesion-episodes/${selectedEpisode.episode_id}`,
+                ) &&
+                  (confirmingDelete ? (
+                    <View style={styles.confirmBox}>
+                      <Text style={styles.error}>
+                        Xóa ghi nhận này sẽ xóa cả vị trí tổn thương và ảnh đã thêm. Bạn có muốn tiếp tục?
+                      </Text>
+                      <ActionButton
+                        label={saving ? "Đang xóa…" : "Xác nhận xóa"}
+                        disabled={saving}
+                        destructive
+                        onPress={() => void submitDelete()}
+                      />
+                      <TextButton
+                        label="Hủy"
+                        onPress={() => setConfirmingDelete(false)}
+                      />
+                    </View>
+                  ) : (
+                    <ActionButton
+                      label="Xóa"
+                      destructive
+                      onPress={() => setConfirmingDelete(true)}
+                    />
+                  ))}
               </>
             ) : null}
             {canEditSelected && editing ? (
@@ -507,8 +713,12 @@ export function LesionEpisodeScreen({ medicalRecordId, recordLinkedReadOnly = fa
                 error={formError}
                 saving={saving}
                 submitLabel="Lưu thay đổi"
+                expandedInitially
                 onChange={updateDraft}
-                onCancel={() => { setEditing(false); setFormError(null); }}
+                onCancel={() => {
+                  setEditing(false);
+                  setFormError(null);
+                }}
                 onSubmit={() => void submitUpdate()}
               />
             ) : null}
@@ -527,27 +737,39 @@ function EpisodeForm({
   onChange,
   onCancel,
   onSubmit,
+  expandedInitially = false,
 }: {
   draft: EpisodeDraft;
   error: string | null;
   saving: boolean;
   submitLabel: string;
-  onChange: <K extends keyof EpisodeDraft>(key: K, value: EpisodeDraft[K]) => void;
+  onChange: <K extends keyof EpisodeDraft>(
+    key: K,
+    value: EpisodeDraft[K],
+  ) => void;
   onCancel: () => void;
   onSubmit: () => void;
+  expandedInitially?: boolean;
 }) {
+  const [showMore, setShowMore] = useState(expandedInitially);
   const input = (
     label: string,
     key: keyof EpisodeDraft,
-    options: { multiline?: boolean; keyboardType?: 'default' | 'numeric' } = {},
+    options: {
+      multiline?: boolean;
+      keyboardType?: "default" | "numeric";
+      placeholder?: string;
+    } = {},
   ) => (
     <View style={styles.field} key={key}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        keyboardType={options.keyboardType ?? 'default'}
+        keyboardType={options.keyboardType ?? "default"}
         multiline={options.multiline}
         onChangeText={(text) => onChange(key, text as EpisodeDraft[typeof key])}
+        placeholder={options.placeholder}
+        placeholderTextColor={appColors.muted}
         style={[styles.input, options.multiline && styles.multiline]}
         value={draft[key] as string}
       />
@@ -556,30 +778,108 @@ function EpisodeForm({
 
   return (
     <View style={styles.form}>
-      {input('Tên đợt tổn thương *', 'name')}
-      {input('Thời điểm xuất hiện (YYYY-MM-DDTHH:mm)', 'occurredAt')}
-      {input('Thẻ bối cảnh, phân cách bằng dấu phẩy', 'contextTags')}
-      {input('Bối cảnh khác', 'contextOther', { multiline: true })}
-      {input('Tên thuốc đã dùng', 'medicationName')}
-      {input('Đã dùng thuốc cách đây (số)', 'medicationTakenAgo', { keyboardType: 'numeric' })}
-      <Text style={styles.fieldLabel}>Đơn vị thời gian dùng thuốc</Text>
-      <View style={styles.inlineChoices}>
-        {(['', 'minute', 'hour', 'day'] as const).map((unit) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: draft.medicationUnit === unit }}
-            key={unit || 'none'}
-            onPress={() => onChange('medicationUnit', unit)}
-            style={[styles.choice, styles.unitChoice, draft.medicationUnit === unit && styles.choiceSelected]}>
-            <Text style={[styles.choiceText, draft.medicationUnit === unit && styles.choiceTextSelected]}>
-              {unit || 'Không chọn'}
-            </Text>
-          </Pressable>
-        ))}
+      <Text style={styles.formIntro}>
+        Chọn ngày và những điều bạn nhớ được. Bạn có thể bỏ qua thông tin không chắc chắn.
+      </Text>
+      <View style={styles.field}>
+        <DatePickerField
+          label="Ngày xuất hiện"
+          value={draft.occurredAt.slice(0, 10)}
+          optional
+          emptyLabel="Chưa ghi ngày"
+          clearLabel="Không ghi ngày"
+          onChange={(date) =>
+            onChange(
+              "occurredAt",
+              date
+                ? `${date}T${draft.occurredAt.slice(11, 16) || "12:00"}`
+                : "",
+            )
+          }
+        />
       </View>
-      {input('Mô tả', 'description', { multiline: true })}
-      {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
-      <ActionButton label={saving ? 'Đang lưu…' : submitLabel} disabled={saving} onPress={onSubmit} />
+      <View style={styles.field}>
+        <Text style={styles.fieldLabel}>
+          Trước khi tổn thương xuất hiện, bạn có gặp điều nào sau đây?
+        </Text>
+        <View style={styles.inlineChoices}>
+          {contextOptions.map((option) => {
+            const selected = draft.contextTags
+              .split(",")
+              .map((tag) => tag.trim())
+              .includes(option.value);
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: selected }}
+                onPress={() => {
+                  const current = draft.contextTags
+                    .split(",")
+                    .map((tag) => tag.trim())
+                    .filter(Boolean);
+                  const next = selected
+                    ? current.filter((tag) => tag !== option.value)
+                    : option.value === "khong_ro"
+                      ? ["khong_ro"]
+                      : [
+                          ...current.filter((tag) => tag !== "khong_ro"),
+                          option.value,
+                        ];
+                  onChange("contextTags", next.join(", "));
+                }}
+                style={[
+                  styles.choice,
+                  styles.optionChoice,
+                  selected && styles.choiceSelected,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.choiceText,
+                    selected && styles.choiceTextSelected,
+                  ]}
+                >
+                  {selected ? "✓  " : ""}
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showMore }}
+        onPress={() => setShowMore((current) => !current)}
+        style={styles.moreToggle}
+      >
+        <Text style={styles.moreToggleText}>
+          {showMore
+            ? "Ẩn thông tin bổ sung"
+            : "Thêm ghi chú hoặc thuốc đã dùng"}
+        </Text>
+        <Text style={styles.moreToggleArrow}>{showMore ? "⌃" : "⌄"}</Text>
+      </Pressable>
+      {showMore ? (
+        <View style={styles.moreFields}>
+          {input("Ghi chú thêm (nếu cần)", "description", {
+            multiline: true,
+            placeholder: "Chỉ ghi điều bạn muốn bác sĩ biết thêm",
+          })}
+          {input("Tên thuốc đã dùng (nếu nhớ chính xác)", "medicationName")}
+        </View>
+      ) : null}
+      {error ? (
+        <Text accessibilityLiveRegion="polite" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      <ActionButton
+        label={saving ? "Đang lưu…" : submitLabel}
+        disabled={saving || !draft.name.trim()}
+        onPress={onSubmit}
+      />
       <TextButton label="Hủy" onPress={onCancel} />
     </View>
   );
@@ -606,15 +906,26 @@ function ActionButton({
         destructive && styles.destructiveButton,
         disabled && styles.disabledButton,
         pressed && !disabled && styles.pressed,
-      ]}>
+      ]}
+    >
       <Text style={styles.buttonText}>{label}</Text>
     </Pressable>
   );
 }
 
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+function TextButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.textButton}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.textButton}
+    >
       <Text style={styles.textButtonLabel}>{label}</Text>
     </Pressable>
   );
@@ -622,37 +933,196 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  content: { flexGrow: 1, width: '100%', maxWidth: 850, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 28, paddingBottom: 44 },
-  eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
-  title: { marginTop: 12, color: appColors.ink, fontFamily: typography.extraBold, fontSize: fontSizes['3xl'], lineHeight: 36, letterSpacing: -0.5 },
-  sectionTitle: { color: appColors.ink, fontSize: 19, fontWeight: '800' },
-  body: { marginTop: 8, color: appColors.muted, fontSize: 14, lineHeight: 22 },
-  muted: { marginTop: 8, color: appColors.muted, fontSize: 13, lineHeight: 20 },
-  card: { marginTop: 18, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
-  episodeCard: { marginTop: 14, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
-  episodeTitle: { color: appColors.ink, fontSize: 17, fontWeight: '800' },
-  label: { marginTop: 14, color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
+  content: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 850,
+    alignSelf: "center",
+    paddingHorizontal: 22,
+    paddingTop: 28,
+    paddingBottom: 44,
+  },
+  eyebrow: {
+    color: appColors.primary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+  },
+  title: {
+    marginTop: 12,
+    color: appColors.ink,
+    fontFamily: typography.extraBold,
+    fontSize: fontSizes["3xl"],
+    lineHeight: 36,
+    letterSpacing: -0.5,
+  },
+  sectionTitle: {
+    color: appColors.ink,
+    fontFamily: typography.bold,
+    fontSize: 19,
+  },
+  body: {
+    marginTop: 8,
+    color: appColors.muted,
+    fontFamily: typography.regular,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  muted: {
+    marginTop: 8,
+    color: appColors.muted,
+    fontFamily: typography.regular,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  card: {
+    marginTop: 18,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
+  episodeCard: {
+    marginTop: 14,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
+  episodeTitle: {
+    color: appColors.ink,
+    fontFamily: typography.bold,
+    fontSize: 18,
+  },
+  label: {
+    marginTop: 14,
+    color: appColors.primary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
   spinner: { marginVertical: 18 },
-  choice: { alignSelf: 'flex-start', marginTop: 9, paddingHorizontal: 13, paddingVertical: 10, borderWidth: 1, borderColor: appColors.border, borderRadius: 12, backgroundColor: appColors.surface },
-  choiceSelected: { borderColor: appColors.primary, backgroundColor: appColors.primarySoft },
-  choiceText: { color: appColors.ink, fontSize: 13, fontWeight: '600' },
-  choiceTextSelected: { color: appColors.primary, fontWeight: '800' },
+  choice: {
+    alignSelf: "flex-start",
+    marginTop: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    borderRadius: 12,
+    backgroundColor: appColors.surface,
+  },
+  choiceSelected: {
+    borderColor: appColors.primary,
+    backgroundColor: appColors.primarySoft,
+  },
+  choiceText: {
+    color: appColors.ink,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
+  choiceTextSelected: { color: appColors.primary, fontWeight: "800" },
   form: { marginTop: 14 },
+  formIntro: {
+    color: appColors.muted,
+    fontFamily: typography.regular,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  moreToggle: {
+    minHeight: 46,
+    marginTop: 16,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    backgroundColor: appColors.primarySoft,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  moreToggleText: {
+    color: appColors.primaryDark,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  moreToggleArrow: {
+    color: appColors.primaryDark,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  moreFields: { marginTop: 4 },
   field: { marginTop: 12 },
-  fieldLabel: { color: appColors.ink, fontSize: 13, fontWeight: '700' },
-  input: { minHeight: 46, marginTop: 6, paddingHorizontal: 12, borderWidth: 1, borderColor: appColors.border, borderRadius: 11, backgroundColor: appColors.canvas, color: appColors.ink, fontSize: 14 },
-  multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
-  inlineChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  unitChoice: { marginTop: 8, paddingHorizontal: 10, paddingVertical: 8 },
-  button: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 13, paddingHorizontal: 16, borderRadius: 12, backgroundColor: appColors.primary },
+  fieldLabel: {
+    color: appColors.ink,
+    fontFamily: typography.bold,
+    fontSize: 14,
+  },
+  input: {
+    minHeight: 48,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    borderRadius: 11,
+    backgroundColor: appColors.canvas,
+    color: appColors.ink,
+    fontFamily: typography.regular,
+    fontSize: 15,
+  },
+  multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: "top" },
+  inlineChoices: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  optionChoice: { minHeight: 44, justifyContent: "center" },
+  button: {
+    minHeight: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 13,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: appColors.primary,
+  },
   destructiveButton: { backgroundColor: dangerColor },
   disabledButton: { opacity: 0.5 },
   pressed: { opacity: 0.78 },
-  buttonText: { color: appColors.surface, fontSize: 14, fontWeight: '800' },
-  textButton: { alignSelf: 'flex-start', minHeight: 42, justifyContent: 'center', paddingHorizontal: 10 },
-  textButtonLabel: { color: appColors.muted, fontSize: 14, fontWeight: '700' },
-  error: { marginTop: 10, color: dangerColor, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  success: { marginTop: 15, color: successColor, fontSize: 14, fontWeight: '700' },
-  message: { marginTop: 16, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: dangerColor, backgroundColor: appColors.surface },
-  confirmBox: { marginTop: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: appColors.border },
+  buttonText: {
+    color: appColors.surface,
+    fontFamily: typography.bold,
+    fontSize: 15,
+  },
+  textButton: {
+    alignSelf: "flex-start",
+    minHeight: 42,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  textButtonLabel: { color: appColors.muted, fontSize: 14, fontWeight: "700" },
+  error: {
+    marginTop: 10,
+    color: dangerColor,
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "600",
+  },
+  success: {
+    marginTop: 15,
+    color: successColor,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  message: {
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: dangerColor,
+    backgroundColor: appColors.surface,
+  },
+  confirmBox: {
+    marginTop: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: appColors.border,
+  },
 });

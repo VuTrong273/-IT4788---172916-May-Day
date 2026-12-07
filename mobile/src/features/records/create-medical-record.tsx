@@ -34,9 +34,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
   const [patientSearchCompleted, setPatientSearchCompleted] = useState(false);
   const [patientSearchError, setPatientSearchError] = useState<string | null>(null);
   const patientSearchSequence = useRef(0);
-  const [template, setTemplate] = useState<{ template_id: string; template_name: string } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [classifying, setClassifying] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +45,6 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
       const result = await medicalRecordsApi.getClassificationQuestions(session);
       if (active()) {
         setQuestions(result);
-        setTemplate(null);
       }
     } catch (caught) {
       if (active()) setError(caught instanceof Error ? caught.message : 'Không tải được câu hỏi phân loại.');
@@ -64,7 +61,6 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
 
   function chooseAnswer(questionId: string, value: string) {
     setAnswers((previous) => ({ ...previous, [questionId]: value }));
-    setTemplate(null);
     setError(null);
   }
 
@@ -98,7 +94,11 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
   }, [patientQuery, selectedPatient, isDoctor, searchPatients]);
 
   async function classify() {
-    if (classifying) return;
+    if (creating) return;
+    if (isDoctor && !selectedPatient) {
+      setError('Vui lòng chọn bệnh nhân trước khi tạo bệnh án.');
+      return;
+    }
     const missing = questions.find((question) => !answers[question.question_id]);
     if (missing) {
       setError(`Vui lòng trả lời: ${missing.question_text}`);
@@ -109,7 +109,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
       return;
     }
 
-    setClassifying(true);
+    setCreating(true);
     setError(null);
     try {
       const result = await medicalRecordsApi.classify(
@@ -119,28 +119,9 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
           option_value: answers[question.question_id],
         })),
       );
-      setTemplate(result);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Không phân loại được bệnh án.');
-    } finally {
-      setClassifying(false);
-    }
-  }
-
-  async function createRecord() {
-    if (!template || creating) return;
-    const parsedPatientId = selectedPatient?.user_id;
-    if (isDoctor && !parsedPatientId) {
-      setError('Vui lòng chọn bệnh nhân trước khi tạo bệnh án.');
-      return;
-    }
-
-    setCreating(true);
-    setError(null);
-    try {
       const created = await medicalRecordsApi.create(session, {
-        template_id: template.template_id,
-        ...(isDoctor && parsedPatientId ? { patient_id: parsedPatientId } : {}),
+        template_id: result.template_id,
+        ...(isDoctor && selectedPatient ? { patient_id: selectedPatient.user_id } : {}),
       });
       if (!Number.isSafeInteger(created.medical_record_id) || created.medical_record_id < 1) {
         throw new ApiRequestError({
@@ -164,15 +145,14 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.eyebrow}>BỆNH ÁN / TẠO MỚI</Text>
         <Text style={styles.title}>Tạo bệnh án</Text>
         <Text style={styles.subtitle}>
-          Trả lời câu hỏi về thời gian xuất hiện triệu chứng để chọn phiếu khai thác phù hợp. Bác sĩ sẽ khám và xác nhận chẩn đoán.
+          {isDoctor ? 'Chọn bệnh nhân và trả lời câu hỏi ban đầu.' : 'Trả lời câu hỏi ban đầu để bắt đầu hồ sơ khám.'}
         </Text>
 
         {isDoctor ? (
           <View style={styles.field}>
-            <Text style={styles.label}>Bệnh nhân *</Text>
+            <Text style={styles.label}>Chọn bệnh nhân *</Text>
             <TextInput
               accessibilityLabel="Tìm bệnh nhân"
               onChangeText={(value) => { patientSearchSequence.current += 1; setSearchingPatient(false); setPatientSearchCompleted(false); setPatientQuery(value); setSelectedPatient(null); setPatientResults([]); setPatientSearchError(null); }}
@@ -201,6 +181,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
             <Text style={styles.hint}>Máy chủ trả về danh sách rỗng; không thể chọn mẫu bệnh án.</Text>
           </View>
         ) : null}
+        {!loading && questions.length > 0 ? <Text style={styles.sectionTitle}>Câu hỏi ban đầu</Text> : null}
         {!loading ? questions.map((question) => (
           <View key={question.question_id} style={styles.question}>
             <Text style={styles.label}>{question.question_text} *</Text>
@@ -225,37 +206,18 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
         {error ? (
           <View accessibilityLiveRegion="polite" style={styles.errorCard}>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable accessibilityRole="button" onPress={() => void loadQuestions(() => true)}>
+            {questions.length === 0 ? <Pressable accessibilityRole="button" onPress={() => void loadQuestions(() => true)}>
               <Text style={styles.link}>Tải lại câu hỏi</Text>
-            </Pressable>
+            </Pressable> : null}
           </View>
         ) : null}
-
-        {template ? (
-          <View style={styles.templateCard}>
-            <Text style={styles.templateLabel}>MẪU PHIẾU ĐƯỢC ĐỀ XUẤT</Text>
-            <Text style={styles.templateName}>{template.template_name}</Text>
-            <Text style={styles.hint}>Mã mẫu: {template.template_id}</Text>
-          </View>
-        ) : null}
-
-        {template ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={creating}
-            onPress={() => void createRecord()}
-            style={[styles.primaryButton, creating && styles.disabled]}>
-            <Text style={styles.primaryText}>{creating ? 'Đang tạo...' : 'Tạo bệnh án'}</Text>
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            disabled={loading || classifying || questions.length === 0}
-            onPress={() => void classify()}
-            style={[styles.primaryButton, (loading || classifying || questions.length === 0) && styles.disabled]}>
-            <Text style={styles.primaryText}>{classifying ? 'Đang xác nhận...' : 'Xác nhận mẫu phiếu'}</Text>
-          </Pressable>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          disabled={loading || creating || questions.length === 0}
+          onPress={() => void classify()}
+          style={[styles.primaryButton, (loading || creating || questions.length === 0) && styles.disabled]}>
+          <Text style={styles.primaryText}>{creating ? 'Đang tạo bệnh án...' : 'Tạo bệnh án'}</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -264,9 +226,9 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
   content: { flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 28, paddingBottom: 44 },
-  eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1, fontFamily: typography.medium },
-  title: { marginTop: 12, color: appColors.ink, fontSize: 29, fontWeight: '800', fontFamily: typography.medium },
+  title: { color: appColors.ink, fontSize: 29, fontWeight: '800', fontFamily: typography.medium },
   subtitle: { marginTop: 8, color: appColors.muted, fontSize: 14, lineHeight: 21 },
+  sectionTitle: { marginTop: 24, color: appColors.ink, fontSize: 17, fontWeight: '800' },
   field: { marginTop: 22, gap: 8 },
   label: { color: appColors.ink, fontSize: 15, fontWeight: '700', lineHeight: 22, fontFamily: typography.medium },
   input: { minHeight: 50, borderWidth: 1, borderColor: appColors.border, borderRadius: 13, backgroundColor: appColors.surface, color: appColors.ink, paddingHorizontal: 14, fontSize: 16 },
@@ -278,9 +240,6 @@ const styles = StyleSheet.create({
   optionSelected: { borderColor: appColors.primary, backgroundColor: appColors.primarySoft },
   optionText: { color: appColors.ink, fontSize: 14, fontFamily: typography.medium },
   optionTextSelected: { color: appColors.primaryDark, fontWeight: '700', fontFamily: typography.medium },
-  templateCard: { marginTop: 22, padding: 19, borderRadius: 16, backgroundColor: appColors.primarySoft },
-  templateLabel: { color: appColors.primary, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  templateName: { marginTop: 8, color: appColors.ink, fontSize: 18, fontWeight: '800', fontFamily: typography.medium },
   notice: { marginTop: 20, padding: 18, borderRadius: 16, backgroundColor: appColors.surface },
   noticeTitle: { color: appColors.ink, fontSize: 16, fontWeight: '800', fontFamily: typography.medium },
   errorCard: { marginTop: 18, padding: 17, borderRadius: 15, backgroundColor: appColors.surface, borderWidth: 1, borderColor: '#F3C7CC' },

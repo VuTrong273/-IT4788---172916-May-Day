@@ -14,6 +14,20 @@ Backend hỗ trợ `GET /api/v1/medical_records/all` (lọc `status`, phân tran
 
 ## Chạy bằng Docker Compose
 
+### Truy cập API qua Cloudflare Tunnel
+
+Tạo tunnel quản lý trên Cloudflare và route `mayday.comviser.com` đến Service URL **`http://api:3000`**. Đây là tên dịch vụ Docker Compose; `localhost` bên trong container `cloudflared` không trỏ đến container API.
+
+Thêm `CLOUDFLARE_TUNNEL_TOKEN=<token của tunnel>` vào `backend/.env` (không đưa token lên Git hoặc chia sẻ qua chat). Sau đó chạy trong thư mục `backend/`:
+
+```powershell
+docker compose --profile tunnel up -d
+docker compose ps
+docker compose logs cloudflared
+```
+
+Truy cập `https://mayday.comviser.com/` từ mạng ngoài để kiểm tra. Nếu trả về `Hello World!`, nhập `https://mayday.comviser.com` ở mục **Địa chỉ máy chủ** trong APK. Tunnel và API chạy cùng máy tính qua Docker Compose; không cần mở cổng router. Nếu trước đó đã cài dịch vụ `cloudflared` trực tiếp trên Windows cho cùng tunnel, dừng dịch vụ đó để tránh chạy hai bản kết nối không cần thiết.
+
 Mở Docker Desktop trước. Từ thư mục `backend/`:
 
 ```powershell

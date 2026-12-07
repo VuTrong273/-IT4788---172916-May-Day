@@ -10,12 +10,12 @@ export const typography = {
 };
 
 export const fontSizes = {
-  xs: 11,
-  sm: 12,
-  base: 14,
-  md: 15,
-  lg: 16,
-  xl: 18,
+  xs: 12,
+  sm: 13,
+  base: 15,
+  md: 16,
+  lg: 18,
+  xl: 19,
   '2xl': 22,
   '3xl': 28,
   '4xl': 32,

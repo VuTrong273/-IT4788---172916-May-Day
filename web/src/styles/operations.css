@@ -1,51 +1,71 @@
-.workspace--users .page-content {
-  padding: 16px 24px;
+.workspace--users .workspace__main {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
+.workspace--users .topbar,
+.workspace--users .workspace-footer { flex-shrink: 0; }
+.workspace--users .page-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 24px;
+}
+.users-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .users-page .page-header {
+  flex-shrink: 0;
   margin-bottom: 12px;
 }
 .users-page .page-header h1 {
-  font-size: 22px;
+  font-size: 25px;
 }
 .users-page .page-header .eyebrow {
   display: none;
 }
 .users-page .page-header p {
   font-size: 14px;
+  line-height: 1.5;
 }
 .users-page > .ops-toolbar {
+  flex-shrink: 0;
   gap: 12px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
   border: 1px solid #e0e9f2;
   background: #fff;
   border-radius: 12px;
 }
 .users-page .ops-toolbar .ops-filter {
-  min-width: 180px;
+  min-width: 200px;
   gap: 6px;
   font-size: 13px;
 }
 .users-page .ops-toolbar .ops-filter:nth-child(2) {
   flex: 1;
-  max-width: 320px;
+  max-width: 460px;
 }
 .users-page .ops-filter input,
 .users-page .ops-filter select {
-  min-height: 36px;
-  height: 36px;
-  padding: 7px 10px;
+  min-height: 42px;
+  height: 42px;
+  padding: 9px 12px;
   font-size: 14px;
   border-color: #dce6ef;
   border-radius: 8px;
 }
 .users-page .ops-resource.panel {
-  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 20px;
   margin-bottom: 0;
   border-radius: 14px;
 }
 .users-page .ops-resource .panel__header {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .users-page .ops-resource .panel__header h2 {
   font-size: 17px;
@@ -55,13 +75,19 @@
   font-size: 12px;
 }
 .users-page .ops-resource .data-table td {
-  padding: 7px 12px;
-  height: 46px;
+  padding: 8px 12px;
+  height: 48px;
   font-size: 14px;
+}
+.users-page .ops-resource .data-table td:first-child {
+  font-weight: 650;
+}
+.users-page .ops-resource .data-table tbody tr:hover {
+  background: #f7fafc;
 }
 .users-page .ops-resource .data-table .ops-actions {
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: 6px;
 }
 .users-page .ops-resource .button {
   min-height: 30px;
@@ -73,7 +99,7 @@
   padding: 4px 8px;
 }
 .users-page .ops-resource .table-footer {
-  margin-top: 8px;
+  margin-top: auto;
   padding-top: 10px;
   font-size: 13px;
 }
@@ -89,11 +115,16 @@
   }
   .users-page > .ops-toolbar {
     align-items: stretch;
+    padding: 16px;
   }
   .users-page .ops-toolbar .ops-filter {
-    flex: 1;
-    min-width: 130px;
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none;
   }
+  .users-page .ops-resource.panel { padding: 16px; }
+  .users-page .ops-resource .data-table { min-width: 740px; }
+  .users-page .ops-resource .table-footer { flex-wrap: wrap; gap: 12px; }
 }
 .resource-title {
   display: inline-flex;
@@ -1242,6 +1273,7 @@
   border-radius: 14px;
   box-shadow: 0 3px 12px #214b7010;
 }
+.clinical-list-back { margin-bottom: 14px; align-self: flex-start; }
 .clinical-lookup__intro {
   display: flex;
   align-items: center;
@@ -1367,6 +1399,103 @@
   padding-top: 14px;
   font-size: 13px;
 }
+.workspace--labs-fit .workspace__main {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.workspace--labs-fit .topbar,
+.workspace--labs-fit .workspace-footer { flex-shrink: 0; }
+.workspace--labs-fit .page-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding-block: 14px;
+}
+.clinical-page--directory {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.clinical-page--directory .page-header {
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+.clinical-page--directory .page-header .eyebrow { display: none; }
+.clinical-page--directory .page-header h1 { margin-top: 0; font-size: 25px; }
+.clinical-page--directory .clinical-lookup {
+  flex-shrink: 0;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+.clinical-page--directory .clinical-lookup__icon { width: 42px; height: 42px; }
+.clinical-page--directory .ops-resource.panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 20px;
+}
+.clinical-page--directory .ops-resource .panel__header { margin-bottom: 10px; }
+.clinical-page--directory .ops-resource .data-table th { padding: 9px 12px; }
+.clinical-page--directory .ops-resource .data-table td { padding: 8px 12px; }
+.clinical-page--directory .ops-resource .table-footer { margin-top: auto; padding-top: 10px; }
+.clinical-page--selected {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.clinical-page--selected .page-header {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+.clinical-page--selected .page-header .eyebrow,
+.clinical-page--selected .page-header p { display: none; }
+.clinical-page--selected .page-header h1 { margin-top: 0; font-size: 25px; }
+.clinical-page--selected .clinical-list-back { flex-shrink: 0; margin-bottom: 8px; }
+.clinical-page--selected .ops-context { flex-shrink: 0; padding: 9px 14px; margin-bottom: 10px; }
+.clinical-page--selected > .ops-stack {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.clinical-page--selected .ops-stack > .ops-help { flex-shrink: 0; margin: 0 0 6px; }
+.clinical-page--selected .clinical-results.panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 18px;
+}
+.clinical-page--selected .clinical-results > .panel__header { flex-shrink: 0; margin-bottom: 10px; }
+.clinical-page--selected .clinical-results > .ops-inset {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.clinical-page--selected .ops-lab {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+}
+.clinical-page--selected .ops-lab .ops-section-heading { flex-shrink: 0; margin-bottom: 8px; }
+.clinical-page--selected .ops-lab > .ops-help { flex-shrink: 0; margin: 0 0 8px; }
+.clinical-page--selected .ops-lab .data-table-wrap { min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.clinical-page--selected .ops-lab .data-table th { padding: 8px 12px; }
+.clinical-page--selected .ops-lab .data-table td { padding: 8px 12px; }
+.clinical-page--selected .lab-item-pagination { flex-shrink: 0; margin-top: auto; padding-top: 8px; }
+.clinical-page--selected.clinical-page--prescriptions > .ops-stack { overflow-y: auto; }
+.lab-request-navigation { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .clinical-page .ops-context {
   display: flex;
   align-items: center;
@@ -1378,7 +1507,8 @@
   margin-bottom: 18px;
   font-size: 14px;
 }
-.clinical-page .ops-context > a {
+.clinical-page .ops-context > a,
+.clinical-page .ops-context > .button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1470,7 +1600,8 @@
     flex-wrap: wrap;
     gap: 10px;
   }
-  .clinical-page .ops-context > a {
+  .clinical-page .ops-context > a,
+  .clinical-page .ops-context > .button {
     flex-basis: 100%;
     margin-left: 0;
   }
@@ -1697,7 +1828,6 @@
   }
 }
 
-/* Compact, independently expandable examination sections */
 .record-form-panel .record-form-accordion { margin: 10px 0; padding: 0; overflow: hidden; }
 .record-form-panel .record-form-accordion summary { padding: 14px 16px; color: #163b58; line-height: 1.4; }
 .record-form-intro { margin: -6px 0 18px; color: #73899b; font-size: 14px; line-height: 1.6; }
@@ -1729,7 +1859,6 @@
   .record-form-panel .record-form-actions__buttons { grid-column: auto; }
 }
 
-/* Compact administration workspaces */
 .access-page .page-header,
 .templates-page .page-header { margin-bottom: 14px; align-items: center; }
 .access-page .page-header .eyebrow,
@@ -1796,7 +1925,6 @@
   .template-section-picker { align-items: stretch; flex-direction: column; gap: 6px; }
 }
 
-/* Keep role permissions compact at laptop viewport heights. */
 .workspace--access .page-content { padding: 18px 24px; }
 .workspace--access .workspace-footer { padding: 8px 24px; font-size: 12px; }
 .access-page .page-header { margin-bottom: 10px; }

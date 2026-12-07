@@ -12,6 +12,8 @@ export type MedicalRecordStatus = 'pending' | 'in_progress' | 'completed';
 export type MedicalRecordListItem = {
   medical_record_id: number;
   patient_id: number;
+  patient_name?: string | null;
+  patient_phone?: string | null;
   assigned_doctor_id: number | null;
   template_id: string;
   status: MedicalRecordStatus;
@@ -200,6 +202,8 @@ export const medicalRecordsApi = {
       page?: number;
       limit?: number;
       patient_id?: number;
+      full_name?: string;
+      phone?: string;
     } = {},
   ): Promise<ListResponse> {
     return cachedRead(session, `records.list.${JSON.stringify(filters)}`, async () => {
@@ -213,6 +217,8 @@ export const medicalRecordsApi = {
             limit: filters.limit ?? 20,
             status: filters.status,
             patient_id: filters.patient_id,
+            full_name: filters.full_name,
+            phone: filters.phone,
           },
         },
         session.token,

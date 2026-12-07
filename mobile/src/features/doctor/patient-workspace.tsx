@@ -1,25 +1,32 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  type LayoutChangeEvent,
   type TextInputProps,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { appColors } from "@/constants/app-theme";
+import { ApiRequestError } from "@/api/client";
 import { canAccess } from "@/features/auth/permissions";
 import { PermissionGate } from "@/components/permission-controls";
 import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
+import { formatInsuranceDateInput, insuranceDateFromIso, insuranceDateInputError, insuranceDateToIso } from "./patient-form";
 
 import {
   doctorPatientsApi,
-  validateCreatePatient,
+  validateCreatePatientFields,
   validatePatientSearch,
+  type CreatePatientFieldErrors,
   type CreateDoctorPatient,
   type CreatedDoctorPatient,
   type DoctorPatient,
@@ -64,17 +71,23 @@ const EMPTY_DRAFT: PatientDraft = {
 
 type FieldProps = TextInputProps & {
   label: string;
+  error?: string;
+  onFieldLayout?: (event: LayoutChangeEvent) => void;
 };
 
-function Field({ label, ...inputProps }: FieldProps) {
+function Field({ label, error, onFieldLayout, ...inputProps }: FieldProps) {
+  const required = label.endsWith(" *");
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+    <View onLayout={onFieldLayout} style={styles.field}>
+      <Text style={styles.label}>{required ? label.slice(0, -2) : label}{required ? <Text style={styles.requiredMark}> *</Text> : null}</Text>
       <TextInput
         {...inputProps}
-        style={[styles.input, inputProps.multiline && styles.multiline]}
+        accessibilityLabel={required ? `${label.slice(0, -2)}, bắt buộc` : label}
+        accessibilityHint={error}
+        style={[styles.input, inputProps.multiline && styles.multiline, error && styles.inputError]}
         placeholderTextColor={appColors.muted}
       />
+      {error ? <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text> : null}
     </View>
   );
 }
@@ -84,11 +97,13 @@ function ActionButton({
   onPress,
   disabled,
   secondary = false,
+  fullWidth = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   secondary?: boolean;
+  fullWidth?: boolean;
 }) {
   return (
     <Pressable
@@ -97,6 +112,7 @@ function ActionButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        fullWidth && styles.fullWidthButton,
         secondary && styles.secondaryButton,
         disabled && styles.buttonDisabled,
         pressed && !disabled && styles.buttonPressed,
@@ -153,7 +169,7 @@ function PatientDetail({ patient, onBack }: { patient: DoctorPatient; onBack: ()
     ['Dân tộc', patient.ethnic],
     ['Nơi làm việc', patient.work_place],
     ['Số thẻ BHYT', patient.health_insurance_number],
-    ['Hạn thẻ BHYT', patient.health_insurance_validate],
+    ['Hạn thẻ BHYT', patient.health_insurance_validate ? insuranceDateFromIso(patient.health_insurance_validate) : null],
     ['Người thân liên hệ', patient.next_of_kin_name],
     ['Số điện thoại người thân', patient.next_of_kin_phone],
   ] as const;
@@ -200,10 +216,14 @@ export function PatientWorkspace() {
   const [selectedPatient, setSelectedPatient] = useState<DoctorPatient | null>(null);
   const searchSequence = useRef(0);
   const [draft, setDraft] = useState<PatientDraft>(EMPTY_DRAFT);
+  const [fieldErrors, setFieldErrors] = useState<CreatePatientFieldErrors>({});
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createdPatient, setCreatedPatient] =
     useState<CreatedDoctorPatient | null>(null);
+  const [scrollView, setScrollView] = useState<ComponentRef<typeof ScrollView> | null>(null);
+  const [createPanelY, setCreatePanelY] = useState(0);
+  const [fieldY, setFieldY] = useState<Partial<Record<keyof PatientDraft, number>>>({});
 
   if (!session) {
     return <SafeAreaView style={styles.safeArea} />;
@@ -228,11 +248,43 @@ export function PatientWorkspace() {
     key: K,
     value: PatientDraft[K],
   ) => {
-    if (createLoading) return;
-    setDraft((current) => ({ ...current, [key]: value }));
+    if (createLoading || createdPatient) return;
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    setFieldErrors((current) => {
+      if (key === "health_insurance_validate") {
+        return { ...current, [key]: insuranceDateInputError(String(value)) };
+      }
+      return current[key]
+        ? { ...current, [key]: validateCreatePatientFields(createRequest(next))[key] }
+        : current;
+    });
     setCreateError(null);
     setCreatedPatient(null);
   };
+
+  const scrollToCreateField = (key: keyof PatientDraft) => {
+    const offset = fieldY[key];
+    if (offset === undefined) return;
+    scrollView?.scrollTo({ y: Math.max(0, createPanelY + offset - 20), animated: true });
+  };
+
+  const createFieldProps = (key: keyof PatientDraft) => ({
+    editable: !createLoading && !createdPatient,
+    error: fieldErrors[key],
+    onBlur: () => setFieldErrors((current) => ({
+      ...current,
+      [key]: key === "health_insurance_validate"
+        ? insuranceDateInputError(draft.health_insurance_validate)
+          ?? validateCreatePatientFields(createRequest(draft))[key]
+        : validateCreatePatientFields(createRequest(draft))[key],
+    })),
+    onFocus: () => setTimeout(() => scrollToCreateField(key), 220),
+    onFieldLayout: (event: LayoutChangeEvent) => {
+      const y = event.nativeEvent.layout.y;
+      setFieldY((current) => current[key] === y ? current : { ...current, [key]: y });
+    },
+  });
 
   const updateSearchCriteria = (field: "phone" | "fullName", value: string) => {
     searchSequence.current += 1;
@@ -288,22 +340,37 @@ export function PatientWorkspace() {
   const submitCreate = async () => {
     if (createLoading) return;
     const request = createRequest(draft);
-    const validation = validateCreatePatient(request);
-    setCreateError(validation);
+    const validation = validateCreatePatientFields(request);
+    if (draft.health_insurance_validate) {
+      const dateError = insuranceDateInputError(draft.health_insurance_validate);
+      if (dateError) validation.health_insurance_validate = dateError;
+    }
+    setFieldErrors(validation);
     setCreatedPatient(null);
-    if (validation) return;
+    const firstInvalid = Object.keys(validation)[0] as keyof PatientDraft | undefined;
+    if (firstInvalid) {
+      setCreateError("Vui lòng kiểm tra các ô được đánh dấu đỏ.");
+      Keyboard.dismiss();
+      setTimeout(() => scrollToCreateField(firstInvalid), 100);
+      return;
+    }
 
+    setCreateError(null);
+    Keyboard.dismiss();
     setCreateLoading(true);
     try {
       const patient = await doctorPatientsApi.create(session, request);
       setDraft((current) => ({ ...current, password: "" }));
       setCreatedPatient(patient);
     } catch (caught) {
-      setCreateError(
-        caught instanceof Error
-          ? caught.message
-          : "Không thể tạo hồ sơ bệnh nhân lúc này.",
-      );
+      if (caught instanceof ApiRequestError && caught.apiCode === "3006") {
+        setFieldErrors((current) => ({ ...current, phone: "Số điện thoại này đã có tài khoản. Hãy tìm hồ sơ hoặc dùng số khác." }));
+        setCreateError("Không thể tạo hồ sơ vì số điện thoại đã được sử dụng.");
+        scrollToCreateField("phone");
+      } else {
+        setCreateError(caught instanceof Error ? caught.message : "Không thể tạo hồ sơ bệnh nhân lúc này.");
+        scrollView?.scrollTo({ y: Math.max(0, createPanelY - 20), animated: true });
+      }
     } finally {
       setCreateLoading(false);
     }
@@ -311,18 +378,25 @@ export function PatientWorkspace() {
 
   const resetCreate = () => {
     setDraft(EMPTY_DRAFT);
+    setFieldErrors({});
     setCreateError(null);
     setCreatedPatient(null);
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.keyboardAvoidingView}
+      >
       <ScrollView
+        ref={setScrollView}
         contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.eyebrow}>BỆNH NHÂN / BÁC SĨ</Text>
-        <Text style={styles.title}>Tìm hoặc tạo hồ sơ</Text>
+        <Text style={styles.eyebrow}>QUẢN LÝ BỆNH NHÂN</Text>
+        <Text style={styles.title}>Hồ sơ bệnh nhân</Text>
         <Text style={styles.subtitle}>
           Tra cứu theo tên hoặc số điện thoại, hoặc tạo hồ sơ cho bệnh nhân đến
           khám trực tiếp.
@@ -372,7 +446,7 @@ export function PatientWorkspace() {
         !canAccess(session, "POST", "/doctor/patients") ? (
           <>
             <View style={styles.panel}>
-              <Text style={styles.panelTitle}>Điều kiện tìm kiếm</Text>
+              <Text style={styles.panelTitle}>Tìm bệnh nhân</Text>
               <Text style={styles.panelHint}>
                 Nhập ít nhất một thông tin. Tên tìm gần đúng, số điện thoại khớp
                 từ đầu.
@@ -451,13 +525,16 @@ export function PatientWorkspace() {
             ) : null}
           </>
         ) : (
-          <View style={styles.panel}>
-            <Text style={styles.panelTitle}>Thông tin hồ sơ</Text>
-            <Text style={styles.panelHint}>
-              Các trường có dấu * là bắt buộc. Mật khẩu sẽ được chuyển tới API
-              theo hợp đồng; không được hiển thị lại sau khi lưu.
-            </Text>
+          <View onLayout={(event) => setCreatePanelY(event.nativeEvent.layout.y)} style={styles.panel}>
+            <Text style={styles.panelTitle}>Tạo hồ sơ bệnh nhân</Text>
+            {createError ? (
+              <View accessibilityRole="alert" style={styles.errorCard}>
+                <Text style={styles.errorText}>{createError}</Text>
+              </View>
+            ) : null}
+            <Text style={styles.formSectionTitle}>Thông tin cơ bản</Text>
             <Field
+              {...createFieldProps("full_name")}
               label="Họ tên *"
               value={draft.full_name}
               onChangeText={(value) => updateDraft("full_name", value)}
@@ -465,6 +542,7 @@ export function PatientWorkspace() {
               autoCapitalize="words"
             />
             <Field
+              {...createFieldProps("phone")}
               label="Số điện thoại *"
               value={draft.phone}
               onChangeText={(value) => updateDraft("phone", value)}
@@ -472,6 +550,7 @@ export function PatientWorkspace() {
               keyboardType="phone-pad"
             />
             <Field
+              {...createFieldProps("password")}
               label="Mật khẩu tạm thời *"
               value={draft.password}
               onChangeText={(value) => updateDraft("password", value)}
@@ -492,6 +571,7 @@ export function PatientWorkspace() {
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityState={{ checked: draft.gender === value }}
+                  disabled={createLoading || createdPatient !== null}
                   key={value}
                   onPress={() => updateDraft("gender", value)}
                   style={[
@@ -512,6 +592,7 @@ export function PatientWorkspace() {
               {draft.gender ? (
                 <Pressable
                   accessibilityRole="button"
+                  disabled={createLoading || createdPatient !== null}
                   onPress={() => updateDraft("gender", "")}
                   style={styles.clearGender}
                 >
@@ -521,6 +602,7 @@ export function PatientWorkspace() {
             </View>
 
             <Field
+              {...createFieldProps("year_of_birth")}
               label="Năm sinh"
               value={draft.year_of_birth}
               onChangeText={(value) =>
@@ -529,43 +611,52 @@ export function PatientWorkspace() {
               placeholder="Ví dụ: 1995"
               keyboardType="number-pad"
             />
+            <Text style={styles.formSectionTitle}>Thông tin bổ sung</Text>
             <Field
+              {...createFieldProps("career")}
               label="Nghề nghiệp"
               value={draft.career}
               onChangeText={(value) => updateDraft("career", value)}
               placeholder="Nghề nghiệp"
             />
             <Field
+              {...createFieldProps("ethnic")}
               label="Dân tộc"
               value={draft.ethnic}
               onChangeText={(value) => updateDraft("ethnic", value)}
               placeholder="Dân tộc"
             />
             <Field
+              {...createFieldProps("hamlet_address")}
               label="Địa chỉ (thôn/xóm/số nhà)"
               value={draft.hamlet_address}
               onChangeText={(value) => updateDraft("hamlet_address", value)}
               placeholder="Địa chỉ chi tiết"
             />
             <Field
+              {...createFieldProps("commune_address")}
               label="Xã/phường"
               value={draft.commune_address}
               onChangeText={(value) => updateDraft("commune_address", value)}
               placeholder="Xã hoặc phường"
             />
             <Field
+              {...createFieldProps("city_address")}
               label="Tỉnh/thành phố"
               value={draft.city_address}
               onChangeText={(value) => updateDraft("city_address", value)}
               placeholder="Tỉnh hoặc thành phố"
             />
             <Field
+              {...createFieldProps("work_place")}
               label="Nơi làm việc"
               value={draft.work_place}
               onChangeText={(value) => updateDraft("work_place", value)}
               placeholder="Nơi làm việc"
             />
+            <Text style={styles.formSectionTitle}>Bảo hiểm y tế</Text>
             <Field
+              {...createFieldProps("health_insurance_number")}
               label="Số thẻ bảo hiểm y tế"
               value={draft.health_insurance_number}
               onChangeText={(value) =>
@@ -575,21 +666,26 @@ export function PatientWorkspace() {
               autoCapitalize="characters"
             />
             <Field
+              {...createFieldProps("health_insurance_validate")}
               label="Hạn thẻ BHYT"
               value={draft.health_insurance_validate}
               onChangeText={(value) =>
-                updateDraft("health_insurance_validate", value)
+                updateDraft("health_insurance_validate", formatInsuranceDateInput(value, draft.health_insurance_validate))
               }
-              placeholder="YYYY-MM-DD"
+              placeholder="DD/MM/YYYY"
+              keyboardType="number-pad"
               autoCapitalize="none"
             />
+            <Text style={styles.formSectionTitle}>Liên hệ người thân</Text>
             <Field
+              {...createFieldProps("next_of_kin_name")}
               label="Người thân liên hệ"
               value={draft.next_of_kin_name}
               onChangeText={(value) => updateDraft("next_of_kin_name", value)}
               placeholder="Họ tên người thân"
             />
             <Field
+              {...createFieldProps("next_of_kin_phone")}
               label="Số điện thoại người thân"
               value={draft.next_of_kin_phone}
               onChangeText={(value) => updateDraft("next_of_kin_phone", value)}
@@ -597,18 +693,6 @@ export function PatientWorkspace() {
               keyboardType="phone-pad"
             />
 
-            {createError ? (
-              <View accessibilityLiveRegion="polite" style={styles.errorCard}>
-                <Text style={styles.errorText}>{createError}</Text>
-                {createdPatient ? null : (
-                  <ActionButton
-                    label="Thử tạo lại"
-                    onPress={() => void submitCreate()}
-                    secondary
-                  />
-                )}
-              </View>
-            ) : null}
             {createdPatient ? (
               <CreatedPatient patient={createdPatient} />
             ) : null}
@@ -617,6 +701,7 @@ export function PatientWorkspace() {
                 label={createLoading ? "Đang lưu…" : "Tạo hồ sơ bệnh nhân"}
                 onPress={() => void submitCreate()}
                 disabled={createLoading || createdPatient !== null}
+                fullWidth
               />
               {createdPatient ? (
                 <ActionButton
@@ -629,6 +714,7 @@ export function PatientWorkspace() {
           </View>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -672,6 +758,9 @@ function createRequest(draft: PatientDraft): CreateDoctorPatient {
     const fieldValue = draft[key].trim();
     if (fieldValue) value[key] = fieldValue;
   }
+  if (value.health_insurance_validate) {
+    value.health_insurance_validate = insuranceDateToIso(value.health_insurance_validate);
+  }
   return value;
 }
 
@@ -689,6 +778,7 @@ function criteriaLabel(criteria: DoctorPatientSearchDisplay) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
+  keyboardAvoidingView: { flex: 1 },
   content: {
     flexGrow: 1,
     width: "100%",
@@ -696,7 +786,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     paddingHorizontal: 22,
     paddingTop: 28,
-    paddingBottom: 40,
+    paddingBottom: 96,
   },
   eyebrow: {
     color: appColors.primary,
@@ -751,6 +841,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  formSectionTitle: {
+    marginTop: 14,
+    marginBottom: 14,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: appColors.border,
+    color: appColors.primaryDark,
+    fontSize: 14,
+    fontWeight: "800",
+  },
   field: { marginBottom: 14 },
   label: {
     marginBottom: 6,
@@ -758,6 +858,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
+  requiredMark: { color: appColors.danger, fontWeight: "800" },
   input: {
     minHeight: 46,
     borderWidth: 1,
@@ -769,6 +870,8 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     fontSize: 15,
   },
+  inputError: { borderColor: appColors.danger, borderWidth: 2, backgroundColor: appColors.dangerSoft },
+  fieldError: { marginTop: 6, color: appColors.danger, fontSize: 13, lineHeight: 19 },
   multiline: { minHeight: 90, textAlignVertical: "top" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 6 },
   button: {
@@ -779,6 +882,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primary,
     paddingHorizontal: 17,
   },
+  fullWidthButton: { width: "100%" },
   buttonText: { color: appColors.surface, fontSize: 14, fontWeight: "800" },
   secondaryButton: { backgroundColor: appColors.primarySoft },
   secondaryButtonText: { color: appColors.primaryDark },

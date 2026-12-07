@@ -350,15 +350,13 @@ export function TemplateCatalogScreen() {
             {selected ? (
               <>
                 <Text style={styles.sectionTitle}>{selected.name}</Text>
-                <Text style={styles.code}>{selected.code_template}</Text>
+                {selected.description ? <Text style={styles.detailDescription}>{selected.description}</Text> : null}
                 <View style={styles.metadata}>
-                  <Text style={styles.metaText}>Phiên bản: {selected.version || 'Chưa có thông tin'}</Text>
-                  <Text style={styles.metaText}>
-                    Trạng thái: {selected.is_active === '0'
-                      ? 'Không hoạt động'
-                      : selected.is_active === '1' ? 'Hoạt động' : 'Máy chủ chưa cung cấp'}
+                  <Text style={[styles.status, selected.is_active === '0' && styles.inactiveStatus, !selected.is_active && styles.unknownStatus]}>
+                    {selected.is_active === '0' ? 'Ngừng sử dụng' : selected.is_active === '1' ? 'Đang sử dụng' : 'Chưa rõ trạng thái'}
                   </Text>
-                  {selected.description ? <Text style={styles.metaText}>{selected.description}</Text> : null}
+                  {selected.version ? <Text style={styles.metaText}>Phiên bản {selected.version}</Text> : null}
+                  {isAdmin ? <Text style={styles.code}>Mã mẫu: {selected.code_template}</Text> : null}
                 </View>
 
                 {isAdmin ? (
@@ -424,7 +422,7 @@ export function TemplateCatalogScreen() {
                   />
                 ) : (
                   <View style={styles.hierarchy}>
-                    <Text style={styles.hierarchyTitle}>Cấu trúc mẫu phiếu</Text>
+                    <Text style={styles.hierarchyTitle}>Nội dung mẫu phiếu</Text>
                     {selected.sections.length === 0 ? (
                       <Text style={styles.bodyText}>Máy chủ chưa trả về phần nào trong mẫu phiếu này.</Text>
                     ) : selected.sections.map((section) => (
@@ -436,7 +434,6 @@ export function TemplateCatalogScreen() {
                           Người điền: {section.filled_by === 'patdoc'
                             ? 'Bệnh nhân và bác sĩ'
                             : section.filled_by === 'doctor' ? 'Bác sĩ' : 'Bệnh nhân'}
-                          {section.is_required === 1 ? ' · Bắt buộc' : ''}
                         </Text>
                         {(section.questions ?? []).length === 0 ? (
                           <Text style={styles.bodyText}>Chưa có câu hỏi.</Text>
@@ -446,25 +443,25 @@ export function TemplateCatalogScreen() {
                               {question.order ? `${question.order}. ` : ''}{question.question_text}
                               {question.is_required === 1 ? ' *' : ''}
                             </Text>
-                            <Text style={styles.metaText}>
+                            {isAdmin ? <Text style={styles.metaText}>
                               Mã: {question.question_id} · Loại: {question.type_question}
-                            </Text>
+                            </Text> : null}
                             {question.placeholder ? <Text style={styles.metaText}>Gợi ý nhập: {question.placeholder}</Text> : null}
                             {question.help_text ? <Text style={styles.bodyText}>{question.help_text}</Text> : null}
-                            {question.parent_question_id ? (
+                            {isAdmin && question.parent_question_id ? (
                               <Text style={styles.metaText}>Câu hỏi cha: {question.parent_question_id}</Text>
                             ) : null}
-                            {question.show_if_answer ? (
+                            {isAdmin && question.show_if_answer ? (
                               <Text style={styles.metaText}>Hiển thị khi: {question.show_if_answer}</Text>
                             ) : null}
-                            {question.condition_rules ? (
+                            {isAdmin && question.condition_rules ? (
                               <Text style={styles.metaText}>Quy tắc điều kiện: {question.condition_rules}</Text>
                             ) : null}
-                            {question.allow_image === 1 ? <Text style={styles.metaText}>Cho phép đính kèm ảnh</Text> : null}
+                            {question.allow_image === 1 ? <Text style={styles.metaText}>Có thể đính kèm ảnh</Text> : null}
                             {(question.options ?? []).map((option) => (
                               <Text key={option.id} style={styles.optionText}>
-                                • {option.option_text} ({option.option_value})
-                                {option.trigger_image_upload === 1 ? ' · Gợi ý tải ảnh' : ''}
+                                • {option.option_text}{isAdmin ? ` (${option.option_value})` : ''}
+                                {option.trigger_image_upload === 1 ? ' · Có thể thêm ảnh' : ''}
                               </Text>
                             ))}
                           </View>
@@ -504,12 +501,12 @@ export function TemplateCatalogScreen() {
           <View style={styles.panel}>
             <View style={styles.listHeader}>
               <Text style={styles.listCount}>{total} mẫu phiếu</Text>
-              {isAdmin ? <PermissionGate permission={['POST','/templates']}><ActionButton label="＋ Tạo mẫu mới" onPress={openCreateForm} /></PermissionGate> : null}
+              {isAdmin ? <PermissionGate permission={['POST','/templates']}><ActionButton label="Tạo mẫu mới" onPress={openCreateForm} /></PermissionGate> : null}
             </View>
             <View accessibilityLabel="Lọc trạng thái mẫu phiếu" style={styles.filterRow}>
               <FilterButton label="Tất cả" selected={filter === 'all'} onPress={() => selectFilter('all')} />
-              <FilterButton label="Đang hoạt động" selected={filter === '1'} onPress={() => selectFilter('1')} />
-              <FilterButton label="Không hoạt động" selected={filter === '0'} onPress={() => selectFilter('0')} />
+              <FilterButton label="Đang sử dụng" selected={filter === '1'} onPress={() => selectFilter('1')} />
+              <FilterButton label="Ngừng sử dụng" selected={filter === '0'} onPress={() => selectFilter('0')} />
             </View>
 
             {loading ? <ActivityIndicator accessibilityLabel="Đang tải danh sách mẫu phiếu" color={appColors.primary} style={styles.loading} /> : null}
@@ -518,7 +515,7 @@ export function TemplateCatalogScreen() {
                 <Text style={styles.sectionHeading}>Chưa có mẫu phiếu</Text>
               </View>
             ) : null}
-            {templates.map((template) => (
+            {!loading && !error ? templates.map((template) => (
               <Pressable
                 accessibilityRole="button"
                 key={template.code_template}
@@ -526,7 +523,8 @@ export function TemplateCatalogScreen() {
                 style={({ pressed }) => [styles.templateRow, pressed && styles.pressed]}>
                 <View style={styles.templateCopy}>
                   <Text style={styles.templateName}>{template.name}</Text>
-                  <Text style={styles.code}>{template.code_template}</Text>
+                  {template.description ? <Text numberOfLines={2} style={styles.templateDescription}>{template.description}</Text> : null}
+                  {template.version || isAdmin ? <Text style={styles.code}>{template.version ? `Phiên bản ${template.version}` : template.code_template}</Text> : null}
                 </View>
                 <View style={styles.templateAside}>
                   <Text style={[
@@ -535,13 +533,13 @@ export function TemplateCatalogScreen() {
                     !template.is_active && styles.unknownStatus,
                   ]}>
                     {template.is_active === '0'
-                      ? 'Không hoạt động'
-                      : template.is_active === '1' ? 'Hoạt động' : 'Chưa rõ trạng thái'}
+                      ? 'Ngừng sử dụng'
+                      : template.is_active === '1' ? 'Đang sử dụng' : 'Chưa rõ trạng thái'}
                   </Text>
-                  <Text style={styles.openLink}>Chi tiết  →</Text>
+                  <Text style={styles.openLink}>Xem mẫu  →</Text>
                 </View>
               </Pressable>
-            ))}
+            )) : null}
 
             {total > 0 ? (
               <View style={styles.pagination}>
@@ -691,12 +689,14 @@ const styles = StyleSheet.create({
   selectedFilter: { backgroundColor: appColors.primarySoft, borderColor: appColors.primary },
   filterText: { color: appColors.muted, fontSize: 13, fontWeight: '700', fontFamily: typography.medium },
   selectedFilterText: { color: appColors.primary, fontFamily: typography.medium },
-  templateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: appColors.border, paddingVertical: 20 },
+  templateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: appColors.border, paddingVertical: 18 },
   templateCopy: { flexGrow: 1, flexShrink: 1, minWidth: 180, gap: 6 },
   templateName: { color: appColors.ink, fontSize: 17, lineHeight: 25, fontWeight: '800', fontFamily: typography.medium },
+  templateDescription: { color: appColors.muted, fontSize: 13, lineHeight: 19 },
+  detailDescription: { marginTop: 10, color: appColors.muted, fontSize: 14, lineHeight: 21 },
   templateAside: { alignItems: 'flex-end', gap: 10 },
   status: { color: appColors.primary, fontSize: 12, fontWeight: '700', backgroundColor: appColors.primarySoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
-  inactiveStatus: { color: appColors.warmInk },
+  inactiveStatus: { color: appColors.warmInk, backgroundColor: appColors.warm },
   unknownStatus: { color: appColors.muted },
   openLink: { color: appColors.primary, fontSize: 13, fontWeight: '700' },
   code: { color: appColors.muted, fontSize: 12, letterSpacing: 0.3 },

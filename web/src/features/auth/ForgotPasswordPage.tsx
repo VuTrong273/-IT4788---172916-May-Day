@@ -1,10 +1,20 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { TextField } from '@/components/ui/text-field';
+import { ApiError } from '@/lib/api/client';
 import { authApi } from './auth-api';
+
+function recoveryError(caught: unknown) {
+  if (caught instanceof ApiError) {
+    if (caught.code === '9903') return 'Máy chủ chưa gửi được email. Vui lòng báo quản trị viên kiểm tra cấu hình Gmail.';
+    if (caught.code === '3004') return 'Mã OTP không đúng. Vui lòng kiểm tra lại.';
+    if (caught.code === '3005') return 'Mã OTP đã hết hạn. Hãy yêu cầu mã mới.';
+  }
+  return caught instanceof Error ? caught.message : 'Không thể xử lý yêu cầu khôi phục mật khẩu.';
+}
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -15,10 +25,38 @@ export function ForgotPasswordPage() {
   const [step, setStep] = useState<'email' | 'reset'>('email');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [resendAfter, setResendAfter] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!resendAfter) return;
+    const update = () => setSecondsLeft(Math.max(0, Math.ceil((resendAfter - Date.now()) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendAfter]);
+
+  async function resendOtp() {
+    if (submitting || Date.now() < resendAfter) return;
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    try {
+      await authApi.forgotPassword(email.trim().toLowerCase());
+      setResendAfter(Date.now() + 60_000);
+      setNotice('Nếu email đã được xác minh, mã mới sẽ được gửi đến hộp thư. Hãy kiểm tra cả thư rác.');
+    } catch (caught) {
+      setError(recoveryError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    setNotice('');
     const normalizedEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('Vui lòng nhập email hợp lệ.');
@@ -39,6 +77,8 @@ export function ForgotPasswordPage() {
       if (step === 'email') {
         await authApi.forgotPassword(normalizedEmail);
         setStep('reset');
+        setResendAfter(Date.now() + 60_000);
+        setNotice('Nếu email đã được xác minh, mã OTP sẽ được gửi đến hộp thư. Hãy kiểm tra cả thư rác.');
       } else {
         await authApi.resetPassword({
           email: normalizedEmail,
@@ -52,7 +92,7 @@ export function ForgotPasswordPage() {
         });
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Không thể xử lý yêu cầu khôi phục mật khẩu.');
+      setError(recoveryError(caught));
     } finally {
       setSubmitting(false);
     }
@@ -60,14 +100,12 @@ export function ForgotPasswordPage() {
 
   return (
     <main className="medical-login-wrapper">
-      {/* Background medical atmosphere */}
       <div className="medical-bg-layer" aria-hidden="true">
         <div className="medical-bg-ambient" />
         <div className="medical-bg-grid" />
         <div className="medical-bg-nodes" />
       </div>
 
-      {/* Top hospital branding banner */}
       <header className="hospital-top-banner">
         <div className="hospital-top-inner">
           <div className="brand-crest">
@@ -100,7 +138,6 @@ export function ForgotPasswordPage() {
         </div>
       </header>
 
-      {/* Center Card */}
       <section className="login-card-container">
         <div className="hospital-login-card">
           <div className="login-card-header">
@@ -108,7 +145,7 @@ export function ForgotPasswordPage() {
             <p className="login-card-subtitle">
               {step === 'email'
                 ? 'Nhập email khôi phục đã đăng ký để nhận mã OTP'
-                : `Mã OTP xác thực 6 số đã được gửi đến ${email.trim().toLowerCase()}`}
+                : `Nhập mã OTP 6 số nếu email ${email.trim().toLowerCase()} đã được xác minh. Mã có hiệu lực 10 phút.`}
             </p>
           </div>
 
@@ -118,6 +155,7 @@ export function ForgotPasswordPage() {
               <span>{error}</span>
             </div>
           ) : null}
+          {notice ? <div className="login-alert login-alert--success" role="status"><Icon name="mail" size={18} /><span>{notice}</span></div> : null}
 
           <form className="hospital-login-form" onSubmit={(event) => void submit(event)} noValidate>
             <div className="hospital-form-group">
@@ -184,13 +222,23 @@ export function ForgotPasswordPage() {
                   <button
                     className="resend-link"
                     type="button"
+                    disabled={submitting || secondsLeft > 0}
+                    onClick={() => void resendOtp()}
+                  >
+                    {secondsLeft > 0 ? `Gửi lại mã sau ${secondsLeft}s` : 'Gửi lại mã OTP'}
+                  </button>
+                  <button
+                    className="resend-link"
+                    type="button"
+                    disabled={submitting}
                     onClick={() => {
                       setStep('email');
                       setOtp('');
                       setError('');
+                      setNotice('');
                     }}
                   >
-                    Gửi lại mã OTP tới email khác
+                    Đổi email khôi phục
                   </button>
                 </div>
               </>

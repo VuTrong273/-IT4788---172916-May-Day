@@ -52,7 +52,6 @@ export function AuthLayout({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Header MAYDAY */}
             <View style={styles.header}>
               <View style={styles.brandRow}>
                 <View style={styles.brandMark}>
@@ -94,7 +93,6 @@ export function AuthLayout({
 
             <View style={styles.headerDivider} />
 
-            {/* Khung nội dung dùng chung */}
             <View style={styles.loginCard}>
               <View style={styles.cardHeading}>
                 <Text style={styles.title}>{title}</Text>
@@ -104,7 +102,6 @@ export function AuthLayout({
               {children}
             </View>
 
-            {/* Footer */}
             <View style={styles.footer}>
               <View style={styles.footerDivider} />
               <Text style={styles.footerText}>

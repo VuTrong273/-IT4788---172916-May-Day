@@ -29,6 +29,7 @@ import {
 import { Uas7Trend } from '@/features/uas7/uas7-trend';
 import { fontSizes, typography } from '@/constants/typography';
 import { enableUas7Reminder, disableUas7Reminder, hasUas7Reminder, type ReminderMode } from './daily-reminder';
+import { DatePickerField } from './date-picker-field';
 
 const scoreOptions = ['0', '1', '2', '3'];
 
@@ -234,6 +235,10 @@ export function Uas7Screen() {
     }
     setHistoryLoading(false);
 
+    if (requestedWeekStartDate !== weekStartDateRef.current) {
+      setWeekLoading(false);
+      return;
+    }
     if (weekResult.status === 'fulfilled') {
       setWeek(weekResult.value);
       setWeekDateError(null);
@@ -303,6 +308,7 @@ export function Uas7Screen() {
   const eligibilityRecordId = eligibility?.medical_record_id;
   const hasEligibilityRecordId = !!eligibilityRecordId && /^\d+$/.test(eligibilityRecordId);
   const canSubmit = canAccess(session,'POST','/uas7-scores') && patient && eligibility?.eligible === 'true' && hasEligibilityRecordId;
+  const alreadyScored = scores?.some((item) => item.score_date === scoreDate) ?? false;
   const readOnly = !patient;
 
   return (
@@ -312,7 +318,7 @@ export function Uas7Screen() {
         <Text style={styles.title}>Chấm điểm UAS7</Text>
         <Text style={styles.bodyText}>
           {patient
-            ? 'Ghi nhận ngứa và số lượng mề đay theo ngày. Chỉ hiển thị kết quả do máy chủ trả về.'
+            ? 'Chọn ngày và mức độ triệu chứng để ghi nhận. Theo dõi điểm theo ngày và theo tuần ở bên dưới.'
             : `Lịch sử điểm của bệnh nhân #${patientId ?? '—'}. Quyền xem do máy chủ xác nhận.`}
         </Text>
 
@@ -338,15 +344,15 @@ export function Uas7Screen() {
 
         {patient ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Điều kiện ghi nhận</Text>
+            <Text style={styles.sectionTitle}>Trạng thái theo dõi</Text>
             {eligibilityLoading ? <ActivityIndicator color={appColors.primary} style={styles.loading} /> : null}
             {eligibilityError ? (
               <ErrorPanel message={eligibilityError} onRetry={() => void load(() => true)} />
             ) : null}
             {!eligibilityLoading && !eligibilityError && eligibility?.eligible === 'true' && hasEligibilityRecordId ? (
               <View style={styles.successPanel}>
-                <Text style={styles.successTitle}>Đủ điều kiện chấm UAS7</Text>
-                <Text style={styles.mutedText}>Bệnh án #{eligibilityRecordId}</Text>
+                <Text style={styles.successTitle}>Bạn có thể ghi điểm hôm nay</Text>
+                <Text style={styles.mutedText}>Dữ liệu được lưu vào bệnh án đang theo dõi.</Text>
               </View>
             ) : null}
             {!eligibilityLoading && !eligibilityError && eligibility?.eligible === 'true' && !hasEligibilityRecordId ? (
@@ -371,24 +377,21 @@ export function Uas7Screen() {
 
         {canSubmit ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Ghi điểm trong ngày</Text>
+            <Text style={styles.sectionTitle}>Ghi điểm hôm nay</Text>
+            <Text style={styles.sectionHint}>Chọn ngày, sau đó chọn điểm cho hai triệu chứng.</Text>
             <View style={styles.card}>
-              <Text style={styles.fieldLabel}>Ngày chấm</Text>
-              <TextInput
-                accessibilityLabel="Ngày chấm theo định dạng YYYY-MM-DD"
-                autoCapitalize="none"
-                onChangeText={(value) => {
+              <DatePickerField
+                label="Ngày chấm"
+                value={scoreDate}
+                onChange={(value) => {
                   setScoreDate(value);
                   setValidationErrors((current) => ({ ...current, scoreDate: undefined }));
                 }}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={appColors.muted}
-                style={styles.textInput}
-                value={scoreDate}
               />
               {validationErrors.scoreDate ? <Text style={styles.fieldError}>{validationErrors.scoreDate}</Text> : null}
+              {alreadyScored ? <Text style={styles.weekHint}>Ngày này đã có điểm. Chọn ngày khác để ghi nhận.</Text> : null}
               <ScoreSelector
-                label="Mức độ ngứa (iss7)"
+                label="Mức độ ngứa"
                 value={iss7}
                 onChange={(value) => {
                   setIss7(value);
@@ -397,7 +400,7 @@ export function Uas7Screen() {
                 error={validationErrors.iss7}
               />
               <ScoreSelector
-                label="Số lượng mề đay (hss7)"
+                label="Số lượng mề đay"
                 value={hss7}
                 onChange={(value) => {
                   setHss7(value);
@@ -405,8 +408,7 @@ export function Uas7Screen() {
                 }}
                 error={validationErrors.hss7}
               />
-              <Text style={styles.helperText}>Mỗi mục chọn một điểm từ 0 đến 3.</Text>
-              <Text style={styles.helperText}>Tổng điểm ngày chỉ hiển thị sau khi máy chủ xác nhận.</Text>
+              <Text style={styles.helperText}>Mỗi triệu chứng chọn một điểm từ 0 đến 3.</Text>
               <Text style={[styles.fieldLabel, styles.noteLabel]}>Ghi chú (không bắt buộc)</Text>
               <TextInput
                 accessibilityLabel="Ghi chú UAS7 không bắt buộc"
@@ -418,11 +420,12 @@ export function Uas7Screen() {
                 value={note}
               />
               {submitError ? <Text accessibilityRole="alert" style={styles.errorText}>{submitError}</Text> : null}
+              <Text style={styles.selectionProgress}>Đã chọn {Number(iss7 !== '') + Number(hss7 !== '')}/2 triệu chứng</Text>
               <Pressable
                 accessibilityRole="button"
-                disabled={submitting}
+                disabled={submitting || alreadyScored || iss7 === '' || hss7 === ''}
                 onPress={() => void submitScore()}
-                style={[styles.primaryButton, submitting && styles.disabledButton]}>
+                style={[styles.primaryButton, (submitting || alreadyScored || iss7 === '' || hss7 === '') && styles.disabledButton]}>
                 {submitting ? <ActivityIndicator color={appColors.surface} /> : <Text style={styles.primaryButtonText}>Gửi điểm UAS7</Text>}
               </Pressable>
             </View>
@@ -446,21 +449,20 @@ export function Uas7Screen() {
             </Pressable>
           </View>
           <View style={styles.card}>
-            <Text style={styles.fieldLabel}>Ngày bắt đầu tuần (không bắt buộc)</Text>
-            <TextInput
-              accessibilityLabel="Ngày bắt đầu tuần theo định dạng YYYY-MM-DD"
-              autoCapitalize="none"
-              onChangeText={(value) => {
+            <DatePickerField
+              label="Ngày bắt đầu tuần (không bắt buộc)"
+              optional
+              value={weekStartDate}
+              onChange={(value) => {
                 weekStartDateRef.current = value;
                 setWeekStartDate(value);
                 setWeekDateError(null);
+                setWeek(null);
+                setWeekError(null);
               }}
-              placeholder="Để trống để dùng 7 ngày gần nhất"
-              placeholderTextColor={appColors.muted}
-              style={styles.textInput}
-              value={weekStartDate}
             />
             {weekDateError ? <Text style={styles.fieldError}>{weekDateError}</Text> : null}
+            {!week && !weekLoading && !weekError ? <Text style={styles.weekHint}>Chọn ngày bắt đầu rồi nhấn “Xem tuần”.</Text> : null}
             <Pressable
               accessibilityRole="button"
               onPress={() => void load(() => true)}
@@ -471,6 +473,7 @@ export function Uas7Screen() {
             {weekError ? <ErrorPanel message={weekError} onRetry={() => void load(() => true)} /> : null}
             {!weekLoading && !weekError && week ? (
               <View style={styles.weekResult}>
+                <Text style={styles.weekPeriod}>{weekStartDate ? `Từ ${displayDate(weekStartDate)}` : '7 ngày gần nhất'}</Text>
                 <Text style={styles.weekScore}>{week.week_score}</Text>
                 <Text style={styles.weekScale}>/ 42</Text>
                 <Text style={styles.severity}>{week.severity_label}</Text>
@@ -513,20 +516,23 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 30, paddingBottom: 44 },
   eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { marginTop: 12, color: appColors.ink, fontFamily: typography.extraBold, fontSize: fontSizes['3xl'], lineHeight: 38 },
-  bodyText: { marginTop: 8, color: appColors.muted, fontSize: 14, lineHeight: 21 },
+  bodyText: { marginTop: 8, color: appColors.muted, fontFamily: typography.regular, fontSize: 15, lineHeight: 23 },
   section: { marginTop: 24 },
   sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  sectionTitle: { color: appColors.ink, fontSize: 18, fontWeight: '800' },
+  sectionTitle: { color: appColors.ink, fontFamily: typography.bold, fontSize: 19 },
+  sectionHint: { marginTop: 6, color: appColors.muted, fontFamily: typography.regular, fontSize: 14, lineHeight: 21 },
   card: { marginTop: 12, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
   field: { marginTop: 20 },
-  fieldLabel: { color: appColors.ink, fontSize: 14, fontWeight: '700' },
-  textInput: { minHeight: 48, marginTop: 8, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface, color: appColors.ink, fontSize: 15 },
+  fieldLabel: { color: appColors.ink, fontFamily: typography.bold, fontSize: 14 },
+  textInput: { minHeight: 48, marginTop: 8, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface, color: appColors.ink, fontFamily: typography.regular, fontSize: 15 },
   scoreOptions: { flexDirection: 'row', gap: 10, marginTop: 10 },
   scoreOption: { width: 48, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.canvas },
   scoreOptionSelected: { borderColor: appColors.primary, backgroundColor: appColors.primary },
   scoreOptionText: { color: appColors.ink, fontSize: 16, fontWeight: '800' },
   scoreOptionTextSelected: { color: appColors.surface },
-  helperText: { marginTop: 10, color: appColors.muted, fontSize: 12 },
+  helperText: { marginTop: 10, color: appColors.muted, fontFamily: typography.regular, fontSize: 13, lineHeight: 20 },
+  selectionProgress: { marginTop: 18, color: appColors.primaryDark, fontSize: 13, fontWeight: '700' },
+  weekHint: { marginTop: 9, color: appColors.muted, fontSize: 13, lineHeight: 19 },
   noteLabel: { marginTop: 20 },
   noteInput: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
   fieldError: { marginTop: 6, color: '#B42336', fontSize: 12 },
@@ -534,17 +540,18 @@ const styles = StyleSheet.create({
   errorPanel: { marginTop: 12, padding: 15, borderRadius: 14, borderWidth: 1, borderColor: '#F3B7BF', backgroundColor: '#FFF5F6' },
   retryText: { marginTop: 8, color: appColors.primary, fontSize: 14, fontWeight: '800' },
   primaryButton: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 14, backgroundColor: appColors.primary },
-  primaryButtonText: { color: appColors.surface, fontSize: 15, fontWeight: '800' },
+  primaryButtonText: { color: appColors.surface, fontFamily: typography.bold, fontSize: 15 },
   disabledButton: { opacity: 0.65 },
   secondaryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, borderRadius: 12, borderWidth: 1, borderColor: appColors.primary, backgroundColor: appColors.surface },
   secondaryButtonText: { color: appColors.primary, fontSize: 14, fontWeight: '800' },
   loading: { marginVertical: 16 },
   successPanel: { marginTop: 15, padding: 17, borderRadius: 15, borderWidth: 1, borderColor: '#A8D9C3', backgroundColor: '#F0FBF6' },
   successTitle: { color: '#186A48', fontSize: 15, fontWeight: '800' },
-  mutedText: { marginTop: 7, color: appColors.muted, fontSize: 13, lineHeight: 20 },
+  mutedText: { marginTop: 7, color: appColors.muted, fontFamily: typography.regular, fontSize: 14, lineHeight: 21 },
   infoPanel: { marginTop: 12, padding: 17, borderRadius: 15, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
   panelTitle: { color: appColors.ink, fontSize: 15, fontWeight: '800' },
   weekResult: { alignItems: 'center', paddingTop: 18 },
+  weekPeriod: { color: appColors.muted, fontSize: 13, fontWeight: '700' },
   weekScore: { color: appColors.primary, fontSize: 38, fontWeight: '900' },
   weekScale: { color: appColors.muted, fontSize: 13 },
   severity: { marginTop: 10, color: appColors.ink, fontSize: 18, fontWeight: '800' },

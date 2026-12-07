@@ -1,8 +1,16 @@
 import {
   ApiRequestError,
+  apiClient,
   normalizeApiBaseUrl,
+  setApiBaseUrl,
   toApiRequestError,
 } from '@/api/client';
+import { writeServerAddress } from '@/api/server-address';
+
+jest.mock('@/api/server-address', () => ({
+  readServerAddress: jest.fn(() => null),
+  writeServerAddress: jest.fn(),
+}));
 
 describe('shared API transport configuration and error handling', () => {
   test('normalizes an origin to one versioned API base path', () => {
@@ -21,6 +29,16 @@ describe('shared API transport configuration and error handling', () => {
     expect(() => normalizeApiBaseUrl('/api/v1')).toThrow();
     expect(() => normalizeApiBaseUrl('https://user:pass@example.test')).toThrow();
     expect(() => normalizeApiBaseUrl('https://example.test?token=unsafe')).toThrow();
+  });
+
+  test('switches the active API address and saves it for the next launch', () => {
+    expect(setApiBaseUrl('http://172.22.27.96:3000')).toBe(
+      'http://172.22.27.96:3000/api/v1',
+    );
+    expect(apiClient.defaults.baseURL).toBe('http://172.22.27.96:3000/api/v1');
+    expect(writeServerAddress).toHaveBeenCalledWith('http://172.22.27.96:3000/api/v1');
+    expect(() => setApiBaseUrl('http://user:secret@example.test')).toThrow();
+    expect(apiClient.defaults.baseURL).toBe('http://172.22.27.96:3000/api/v1');
   });
 
   test('keeps HTTP status and API code and marks transient server failures retryable', () => {

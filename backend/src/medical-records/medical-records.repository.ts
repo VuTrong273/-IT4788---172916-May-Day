@@ -25,7 +25,7 @@ export type RecordListItem = Pick<
   | 'template_id'
   | 'status'
   | 'created_at'
->;
+> & { patient_name: string | null; patient_phone: string | null };
 
 @Injectable()
 export class MedicalRecordsRepository implements OnModuleDestroy {
@@ -42,6 +42,8 @@ export class MedicalRecordsRepository implements OnModuleDestroy {
   async list(filters: {
     status?: RecordStatus;
     patientId?: number;
+    patientName?: string;
+    patientPhone?: string;
     doctorId?: number;
     page: number;
     limit: number;
@@ -56,6 +58,14 @@ export class MedicalRecordsRepository implements OnModuleDestroy {
       values.push(filters.patientId);
       conditions.push(`r.patient_id = $${values.length}`);
     }
+    if (filters.patientName) {
+      values.push(`%${filters.patientName.replace(/[\\%_]/g, '\\$&')}%`);
+      conditions.push(`u.full_name ILIKE $${values.length}`);
+    }
+    if (filters.patientPhone) {
+      values.push(`${filters.patientPhone.replace(/[\\%_]/g, '\\$&')}%`);
+      conditions.push(`u.phone ILIKE $${values.length}`);
+    }
     if (filters.doctorId) {
       values.push(filters.doctorId);
       conditions.push(
@@ -64,12 +74,13 @@ export class MedicalRecordsRepository implements OnModuleDestroy {
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const total = await this.pool.query<{ count: string }>(
-      `SELECT count(*) FROM medical_records r ${where}`,
+      `SELECT count(*) FROM medical_records r JOIN users u ON u.user_id = r.patient_id ${where}`,
       values,
     );
     const rows = await this.pool.query<RecordListItem>(
-      `SELECT r.medical_record_id, r.patient_id, r.assigned_doctor_id, r.template_id, r.status, r.created_at
-       FROM medical_records r ${where}
+      `SELECT r.medical_record_id, r.patient_id, r.assigned_doctor_id, r.template_id, r.status, r.created_at,
+              u.full_name AS patient_name, u.phone AS patient_phone
+       FROM medical_records r JOIN users u ON u.user_id = r.patient_id ${where}
        ORDER BY r.created_at DESC, r.medical_record_id DESC
        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, filters.limit, (filters.page - 1) * filters.limit],

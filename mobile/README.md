@@ -45,7 +45,7 @@ Export kiểm tra đóng gói JavaScript và tài nguyên; không tạo APK ho�
 
 ## Bản cài thử nghiệm Android
 
-`eas.json` có cấu hình `preview` để tạo APK Android. API được đóng vào bản cài theo `EXPO_PUBLIC_API_URL` trong `eas.json`; nếu máy backend đổi IP, cập nhật URL này rồi build lại. Khi thử offline, hãy mở app, đăng nhập và tải bệnh án ít nhất một lần khi còn mạng. Sau đó tắt mạng để kiểm tra dữ liệu đã lưu và đăng xuất.
+`eas.json` có cấu hình `preview` để tạo APK Android. API mặc định được đóng vào bản cài theo `EXPO_PUBLIC_API_URL` trong `eas.json`. Nếu máy backend đổi IP, mở **Địa chỉ máy chủ** ở màn hình đăng nhập, nhập `http://<IP mới>:3000` rồi lưu; không cần build lại. Khi thử offline, hãy mở app, đăng nhập và tải bệnh án ít nhất một lần khi còn mạng. Sau đó tắt mạng để kiểm tra dữ liệu đã lưu và đăng xuất.
 
 ```powershell
 npx eas-cli@latest build --platform android --profile preview

@@ -193,7 +193,7 @@ export function RecordDetailPage() {
                   <span className="detail-label">Bác sĩ phụ trách</span>
                   <strong>
                     {record.assigned_doctor_id
-                      ? `Nhân viên #${record.assigned_doctor_id}`
+                      ? `Bác sĩ #${record.assigned_doctor_id}`
                       : "Chưa được phân công"}
                   </strong>
                 </div>
@@ -331,16 +331,6 @@ export function RecordDetailPage() {
                 )}
               </Panel>
             ) : null}
-            <Panel className="privacy-card">
-              <div className="privacy-card__mark">
-                <Icon name="shield" />
-              </div>
-              <strong>Quyền riêng tư</strong>
-              <p>
-                Thông tin bệnh nhân chỉ được hiển thị theo phân quyền của tài
-                khoản.
-              </p>
-            </Panel>
           </aside>
         </div>
         </>

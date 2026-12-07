@@ -1,8 +1,9 @@
 import { canAccess } from "@/features/auth/permissions";
 import { PermissionGate } from "@/components/permission-controls";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +15,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { appColors } from "@/constants/app-theme";
+import { typography } from "@/constants/typography";
 import type { Session } from "@/features/auth/session";
+import { useHorizontalTabSwipe } from "@/hooks/use-horizontal-tab-swipe";
 
 import {
   clinicStructureApi,
@@ -139,6 +142,9 @@ function initialValues(
 
 export function ClinicStructureScreen({ session, role }: Props) {
   const { width } = useWindowDimensions();
+  const filterSwipeActive = useRef(false);
+  const listCache = useRef(new Map<string, { items: ClinicEntity[]; parents: ParentEntity[] }>());
+  const savedFilters = useRef(new Map<ClinicKind, number | null>());
   const isAdmin = ['branches', 'departments', 'rooms'].some(resource =>
     canAccess(session, 'POST', `/${resource}`) ||
     canAccess(session, 'PUT', `/${resource}/:id`) ||
@@ -175,6 +181,14 @@ export function ClinicStructureScreen({ session, role }: Props) {
 
   useEffect(() => {
     let active = true;
+    const cacheKey = `${kind}:${filterParentId ?? 'all'}`;
+    const cached = listCache.current.get(cacheKey);
+    if (cached) {
+      setItems(cached.items);
+      setParents(cached.parents);
+      setLoading(false);
+      return;
+    }
     Promise.all([
       listFor(kind, session, filterParentId),
       parentsFor(kind, session),
@@ -183,6 +197,7 @@ export function ClinicStructureScreen({ session, role }: Props) {
         if (!active) return;
         setItems(nextItems);
         setParents(nextParents);
+        listCache.current.set(cacheKey, { items: nextItems, parents: nextParents });
       })
       .catch((cause: unknown) => {
         if (active) setError(errorText(cause));
@@ -196,9 +211,19 @@ export function ClinicStructureScreen({ session, role }: Props) {
   }, [filterParentId, kind, reloadKey, session]);
 
   function chooseKind(nextKind: ClinicKind) {
-    setLoading(true);
+    if (nextKind === kind) return;
+    const nextFilter = savedFilters.current.get(nextKind) ?? null;
+    const cached = listCache.current.get(`${nextKind}:${nextFilter ?? 'all'}`);
+    setLoading(!cached);
+    if (cached) {
+      setItems(cached.items);
+      setParents(cached.parents);
+    } else {
+      setItems([]);
+      setParents([]);
+    }
     setKind(nextKind);
-    setFilterParentId(null);
+    setFilterParentId(nextFilter);
     setSelected(null);
     setEditorMode(null);
     setConfirmDeleteId(null);
@@ -206,8 +231,21 @@ export function ClinicStructureScreen({ session, role }: Props) {
     setError(null);
   }
 
+  const visibleKinds = (["branch", "department", "room"] as const).filter((item) =>
+    canAccess(session, "GET", item === "branch" ? "/branches" : item === "department" ? "/departments" : "/rooms"),
+  );
+  const swipeTabs = useHorizontalTabSwipe(visibleKinds, kind, chooseKind, editorMode === null && !saving && !deleting, Math.min(width - 40, 1200), () => !filterSwipeActive.current);
+
   function chooseParentFilter(parentId: number | null) {
-    setLoading(true);
+    savedFilters.current.set(kind, parentId);
+    const cached = listCache.current.get(`${kind}:${parentId ?? 'all'}`);
+    setLoading(!cached);
+    if (cached) {
+      setItems(cached.items);
+      setParents(cached.parents);
+    } else {
+      setItems([]);
+    }
     setFilterParentId(parentId);
     setSelected(null);
     setEditorMode(null);
@@ -345,10 +383,10 @@ export function ClinicStructureScreen({ session, role }: Props) {
       setEditorMode(null);
       setConfirmDeleteId(null);
       setNotice(`${kindLabels[kind]} đã được máy chủ lưu thành công.`);
+      listCache.current.clear();
       setLoading(true);
       setReloadKey((current) => current + 1);
     } catch (cause) {
-      // Keep the editor values so rejected changes remain visibly unsaved and can be corrected.
       setError(errorText(cause));
     } finally {
       setSaving(false);
@@ -370,10 +408,10 @@ export function ClinicStructureScreen({ session, role }: Props) {
       setConfirmDeleteId(null);
       setEditorMode(null);
       setNotice(`${kindLabels[kind]} đã được máy chủ xác nhận xoá.`);
+      listCache.current.clear();
       setLoading(true);
       setReloadKey((current) => current + 1);
     } catch (cause) {
-      // Keep the selected item visible; dependency and permission failures come from the API.
       setError(errorText(cause));
     } finally {
       setDeleting(false);
@@ -381,11 +419,17 @@ export function ClinicStructureScreen({ session, role }: Props) {
   }
 
   function showRelatedItems(parentId: number, nextKind: ClinicKind) {
+    savedFilters.current.set(nextKind, parentId);
+    const cached = listCache.current.get(`${nextKind}:${parentId}`);
+    if (cached) {
+      setItems(cached.items);
+      setParents(cached.parents);
+    }
     setSelected(null);
     setEditorMode(null);
     setKind(nextKind);
     setFilterParentId(parentId);
-    setLoading(true);
+    setLoading(!cached);
     setNotice(null);
     setError(null);
   }
@@ -411,21 +455,11 @@ export function ClinicStructureScreen({ session, role }: Props) {
             ? "Quản lý chi nhánh, khoa và phòng. Kết quả chỉ được xác nhận sau phản hồi thành công từ máy chủ."
             : "Tra cứu chi nhánh, khoa và phòng theo dữ liệu mà máy chủ cho phép."}
         </Text>
+        <View style={styles.swipeViewport}>
+        <Animated.View {...swipeTabs.panHandlers} style={[styles.page, swipeTabs.animatedStyle]}>
 
         <View accessibilityRole="tablist" style={styles.tabs}>
-          {(["branch", "department", "room"] as const)
-            .filter((item) =>
-              canAccess(
-                session,
-                "GET",
-                item === "branch"
-                  ? "/branches"
-                  : item === "department"
-                    ? "/departments"
-                    : "/rooms",
-              ),
-            )
-            .map((item) => (
+          {visibleKinds.map((item) => (
               <Pressable
                 accessibilityRole="tab"
                 accessibilityState={{ selected: item === kind }}
@@ -444,6 +478,7 @@ export function ClinicStructureScreen({ session, role }: Props) {
               </Pressable>
             ))}
         </View>
+        {visibleKinds.length > 1 ? <Text style={styles.swipeHint}>Vuốt ngang để chuyển giữa chi nhánh, khoa và phòng</Text> : null}
 
         {kind !== "branch" ? (
           <View style={styles.filterCard}>
@@ -454,6 +489,9 @@ export function ClinicStructureScreen({ session, role }: Props) {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chipRow}
+              onTouchStart={() => { filterSwipeActive.current = true; }}
+              onTouchEnd={() => { filterSwipeActive.current = false; }}
+              onTouchCancel={() => { filterSwipeActive.current = false; }}
             >
               <ChoiceChip
                 label={`Tất cả ${kindLabels[kind].toLowerCase()}`}
@@ -470,7 +508,10 @@ export function ClinicStructureScreen({ session, role }: Props) {
               ))}
             </ScrollView>
           </View>
-        ) : null}
+        ) : <View style={styles.filterCard}>
+          <Text style={styles.filterLabel}>Tất cả chi nhánh</Text>
+          <Text style={styles.filterSummary}>Chọn chi nhánh để xem thông tin và các khoa trực thuộc.</Text>
+        </View>}
 
         {error ? <MessageBox tone="error" message={error} /> : null}
         {notice ? <MessageBox tone="success" message={notice} /> : null}
@@ -545,6 +586,7 @@ export function ClinicStructureScreen({ session, role }: Props) {
               accessibilityRole="button"
               disabled={loading}
               onPress={() => {
+                listCache.current.delete(`${kind}:${filterParentId ?? 'all'}`);
                 setLoading(true);
                 setError(null);
                 setReloadKey((current) => current + 1);
@@ -660,7 +702,21 @@ export function ClinicStructureScreen({ session, role }: Props) {
             ) : null}
           </View>
         </View>
+        </Animated.View>
+        </View>
       </ScrollView>
+      <View style={styles.pagerFooter}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mục trước" disabled={visibleKinds.length < 2} onPress={() => chooseKind(visibleKinds[(visibleKinds.indexOf(kind) - 1 + visibleKinds.length) % visibleKinds.length])} style={[styles.pagerArrow, visibleKinds.length < 2 && styles.pagerArrowDisabled]}>
+          <Text style={styles.pagerArrowText}>‹</Text>
+        </Pressable>
+        <View style={styles.pagerCenter}>
+          <Text style={styles.pagerLabel}>{kindLabels[kind]}</Text>
+          <Text style={styles.pagerCount}>{visibleKinds.indexOf(kind) + 1} / {visibleKinds.length}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mục tiếp theo" disabled={visibleKinds.length < 2} onPress={() => chooseKind(visibleKinds[(visibleKinds.indexOf(kind) + 1) % visibleKinds.length])} style={[styles.pagerArrow, visibleKinds.length < 2 && styles.pagerArrowDisabled]}>
+          <Text style={styles.pagerArrowText}>›</Text>
+        </Pressable>
+      </View>
     </SafeAreaView>
   );
 }
@@ -944,6 +1000,7 @@ const styles = StyleSheet.create({
     paddingBottom: 42,
     gap: 16,
   },
+  page: { gap: 16 },
   eyebrow: {
     color: appColors.primary,
     fontSize: 11,
@@ -953,31 +1010,39 @@ const styles = StyleSheet.create({
   title: {
     marginTop: -7,
     color: appColors.ink,
+    fontFamily: typography.extraBold,
     fontSize: 30,
-    fontWeight: "800",
   },
   subtitle: {
     marginTop: -7,
     color: appColors.muted,
-    fontSize: 14,
-    lineHeight: 21,
+    fontFamily: typography.regular,
+    fontSize: 15,
+    lineHeight: 23,
   },
-  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 5 },
+  tabs: { flexDirection: "row", gap: 4, marginTop: 5, padding: 4, borderRadius: 15, backgroundColor: appColors.primarySoft },
   tab: {
+    flex: 1,
     minHeight: 42,
+    alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: appColors.border,
-    borderRadius: 13,
-    backgroundColor: appColors.surface,
-    paddingHorizontal: 17,
+    borderRadius: 11,
+    paddingHorizontal: 6,
   },
   tabActive: {
-    borderColor: appColors.primary,
     backgroundColor: appColors.primary,
   },
-  tabText: { color: appColors.ink, fontSize: 14, fontWeight: "700" },
+  tabText: { color: appColors.ink, fontFamily: typography.bold, fontSize: 14, textAlign: "center" },
   tabTextActive: { color: appColors.surface },
+  swipeHint: { color: appColors.muted, fontSize: 12, textAlign: "center", marginTop: -7 },
+  swipeViewport: { overflow: "hidden" },
+  pagerFooter: { borderTopWidth: 1, borderTopColor: appColors.border, backgroundColor: appColors.surface, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 22, paddingVertical: 10 },
+  pagerCenter: { alignItems: "center", gap: 2 },
+  pagerLabel: { color: appColors.ink, fontSize: 14, fontWeight: "800" },
+  pagerCount: { color: appColors.muted, fontSize: 11, fontWeight: "600" },
+  pagerArrow: { width: 44, height: 44, borderRadius: 13, backgroundColor: appColors.primarySoft, alignItems: "center", justifyContent: "center" },
+  pagerArrowDisabled: { opacity: 0.35 },
+  pagerArrowText: { color: appColors.primary, fontSize: 30, lineHeight: 34, fontWeight: "600" },
   filterCard: {
     borderWidth: 1,
     borderColor: appColors.border,
@@ -987,6 +1052,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   filterLabel: { color: appColors.ink, fontSize: 13, fontWeight: "700" },
+  filterSummary: { color: appColors.muted, fontSize: 12, lineHeight: 18 },
   chipRow: { gap: 8, paddingRight: 8 },
   chip: {
     minHeight: 36,
@@ -1023,7 +1089,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   panelHeading: { flex: 1, minWidth: 150 },
-  panelTitle: { color: appColors.ink, fontSize: 17, fontWeight: "800" },
+  panelTitle: { color: appColors.ink, fontFamily: typography.bold, fontSize: 18 },
   panelHint: { marginTop: 5, color: appColors.muted, fontSize: 12 },
   itemList: { marginTop: 15, gap: 9 },
   item: {
@@ -1042,7 +1108,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primarySoft,
   },
   itemCopy: { flex: 1 },
-  itemTitle: { color: appColors.ink, fontSize: 14, fontWeight: "800" },
+  itemTitle: { color: appColors.ink, fontFamily: typography.bold, fontSize: 15 },
   itemSubtitle: {
     marginTop: 4,
     color: appColors.muted,
