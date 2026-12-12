@@ -405,11 +405,12 @@ export class AuthService {
   async login(body: unknown) {
     const { phone, password } = parseLogin(body);
     let user;
-    try {
-      user = await this.users.findByPhone(phone);
-    } catch {
-      return error('9902', 'Database error', HttpStatus.SERVICE_UNAVAILABLE);
-    }
+try {
+  user = await this.users.findByPhone(phone);
+} catch (caught) {
+  console.error('findByPhone failed:', caught);
+  return error('9902', 'Database error', HttpStatus.SERVICE_UNAVAILABLE);
+}
 
     if (!user) {
       return error('3007', 'User account not found', HttpStatus.NOT_FOUND);
