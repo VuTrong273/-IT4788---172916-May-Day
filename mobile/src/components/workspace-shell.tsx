@@ -175,6 +175,9 @@ export function WorkspaceShell({ session, role, children }: Props) {
                 />
               </View>
             ) : null}
+            <Pressable accessibilityRole="button" onPress={() => router.push('/teacher')} style={{ padding: 8 }}>
+              <Text style={{ color: '#168ACB', fontWeight: '600' }}>API thầy</Text>
+            </Pressable>
             <Pressable
               accessibilityLabel={`Hồ sơ ${session.user.full_name}`}
               accessibilityRole="button"

@@ -10,6 +10,11 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },
+      '/teacher-api': {
+        target: 'http://160.191.46.107:8090',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/teacher-api/, ''),
+      },
     },
   },
 });

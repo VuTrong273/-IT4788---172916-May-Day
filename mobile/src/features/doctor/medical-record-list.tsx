@@ -62,10 +62,10 @@ function RecordCard({
         : { pathname: '/medical-records/[id]', params: { id: String(id) } })}
       style={({ pressed }) => [styles.card, compact && styles.compactCard, pressed && styles.pressed]}>
       <View style={styles.cardTop}>
-        <View style={styles.recordHeading}><AppIcon name={clinicalFocus === 'prescription' ? 'prescriptions' : clinicalFocus === 'lab' ? 'labs' : 'records'} size={21} /><Text style={styles.cardTitle}>{patientView ? dateLabel(createdAt) : patientName || `Bệnh nhân #${patientId}`}</Text></View>
+        <View style={styles.recordHeading}><AppIcon name={clinicalFocus === 'prescription' ? 'prescriptions' : clinicalFocus === 'lab' ? 'labs' : 'records'} size={21} /><Text style={styles.cardTitle}>{patientView ? `Bệnh án #${id}` : patientName || `Bệnh nhân #${patientId}`}</Text></View>
         <RecordStatus status={status} />
       </View>
-      <Text style={styles.cardDetail}>Bệnh án #{id}{patientView ? '' : compact && patientPhone ? ` · ${patientPhone}` : ` · Mã bệnh nhân ${patientId}`}</Text>
+      <Text style={styles.cardDetail}>{patientView ? `Tạo ngày ${dateLabel(createdAt)}` : `Bệnh án #${id}${compact && patientPhone ? ` · ${patientPhone}` : ` · Mã bệnh nhân ${patientId}`}`}</Text>
       {!compact && patientPhone ? <Text style={styles.patientIdDetail}>SĐT {patientPhone}</Text> : null}
       {!compact && templateId ? <Text style={styles.templateLabel}>Mẫu phiếu · {templateId}</Text> : null}
       {!compact && !patientView ? <Text style={styles.date}>Tạo lúc {dateLabel(createdAt)}</Text> : null}
@@ -403,17 +403,17 @@ const styles = StyleSheet.create({
   createButtonText: { color: appColors.surface, fontSize: 13, fontWeight: '800' },
   summaryText: { color: appColors.ink, fontSize: 14, fontWeight: '700' },
   pageText: { color: appColors.muted, fontSize: 12 },
-  card: { marginBottom: 11, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
+  card: { marginBottom: 12, minHeight: 112, padding: 19, borderRadius: 20, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
   compactCard: { padding: 15, borderRadius: 14 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' },
   cardTitle: { color: appColors.ink, fontFamily: typography.bold, fontSize: 17 },
   recordHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   templateLabel: { marginTop: 5, color: appColors.muted, fontSize: 12 },
   status: { color: appColors.primaryDark, fontSize: 12, fontWeight: '700' },
-  cardDetail: { marginTop: 9, color: appColors.muted, fontFamily: typography.regular, fontSize: 14 },
+  cardDetail: { marginTop: 10, color: appColors.muted, fontFamily: typography.regular, fontSize: 15, lineHeight: 22 },
   patientIdDetail: { marginTop: 3, color: appColors.muted, fontSize: 12 },
   date: { marginTop: 12, color: appColors.muted, fontSize: 12 },
-  openAction: { marginTop: 13, color: appColors.primary, fontFamily: typography.bold, fontSize: 14 },
+  openAction: { marginTop: 16, color: appColors.primary, fontFamily: typography.bold, fontSize: 15 },
   compactOpenAction: { marginTop: 10, alignSelf: 'flex-end' },
   message: { marginTop: 15, marginBottom: 12, padding: 22, borderRadius: 18, backgroundColor: appColors.surface },
   emptyTitle: { color: appColors.ink, fontSize: 17, fontWeight: '800', marginBottom: 7 },

@@ -483,25 +483,42 @@ export function LesionEpisodeScreen({
     );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+    <SafeAreaView
+      style={[styles.safeArea, patientView && styles.patientSafeArea]}
+      edges={["bottom"]}
+    >
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.eyebrow}>THEO DÕI SỨC KHỎE</Text>
-        <Text style={styles.title}>Đợt tổn thương</Text>
-        <Text style={styles.body}>
-          {patientView
-            ? "Ghi lại thời điểm xuất hiện tổn thương để bạn và bác sĩ dễ theo dõi."
-            : `Các ghi nhận của bệnh án #${medicalRecordId}.`}
-        </Text>
+        {patientView ? (
+          <View style={styles.patientHeader}>
+            <Text style={styles.patientHeaderEyebrow}>THEO DÕI SỨC KHỎE</Text>
+            <Text style={styles.patientHeaderTitle}>Đợt tổn thương</Text>
+            <Text style={styles.patientHeaderText}>
+              Ghi lại thời điểm và diễn biến để bạn dễ xem lại trong các lần
+              khám.
+            </Text>
+            <View style={styles.patientHeaderTag}>
+              <Text style={styles.patientHeaderTagText}>
+                GHI NHẬN · HÌNH ẢNH · DIỄN BIẾN
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.eyebrow}>THEO DÕI SỨC KHỎE</Text>
+            <Text style={styles.title}>Đợt tổn thương</Text>
+            <Text style={styles.body}>
+              Các ghi nhận của bệnh án #{medicalRecordId}.
+            </Text>
+          </>
+        )}
 
         {patientView ? (
           <View style={styles.card}>
             <Text style={styles.label}>BỆNH ÁN</Text>
-            <Text style={styles.body}>
-              Chọn bệnh án bạn muốn theo dõi.
-            </Text>
+            <Text style={styles.body}>Chọn bệnh án bạn muốn theo dõi.</Text>
             {historyLoading ? (
               <ActivityIndicator
                 color={appColors.primary}
@@ -545,9 +562,7 @@ export function LesionEpisodeScreen({
               );
             })}
             {!historyLoading && !historyError && records.length === 0 ? (
-              <Text style={styles.muted}>
-                Bạn chưa có bệnh án để theo dõi.
-              </Text>
+              <Text style={styles.muted}>Bạn chưa có bệnh án để theo dõi.</Text>
             ) : null}
           </View>
         ) : null}
@@ -555,7 +570,9 @@ export function LesionEpisodeScreen({
         {patientView ? (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Ghi nhận đợt mới</Text>
-            <Text style={styles.body}>Lưu lại khi bạn thấy tổn thương xuất hiện hoặc thay đổi.</Text>
+            <Text style={styles.body}>
+              Lưu lại khi bạn thấy tổn thương xuất hiện hoặc thay đổi.
+            </Text>
             {!creating ? (
               <ActionButton
                 label="Ghi nhận đợt mới"
@@ -615,17 +632,33 @@ export function LesionEpisodeScreen({
             </Text>
           </View>
         ) : null}
-        {episodes.map((episode) => (
-          <View key={episode.episode_id} style={styles.episodeCard}>
-            <Text style={styles.episodeTitle}>{episode.name}</Text>
-            <Text style={styles.label}>{dateLabel(episode.occurred_at)}</Text>
-            <Text style={styles.muted}>
-              Bệnh án #{episode.medical_record_id}
-            </Text>
-            <ActionButton
-              label={`Xem ghi nhận ${dateLabel(episode.occurred_at)}`}
-              onPress={() => void openDetails(episode)}
-            />
+        {episodes.length > 0 ? (
+          <View style={styles.timelineHeader}>
+            <Text style={styles.sectionTitle}>Lịch sử tổn thương</Text>
+            <Text style={styles.timelineCount}>{episodes.length} ghi nhận</Text>
+          </View>
+        ) : null}
+        {episodes.map((episode, index) => (
+          <View key={episode.episode_id} style={styles.timelineItem}>
+            <View style={styles.timelineRail}>
+              <View style={styles.timelineDot} />
+              {index < episodes.length - 1 ? (
+                <View style={styles.timelineLine} />
+              ) : null}
+            </View>
+            <View style={styles.episodeCard}>
+              <Text style={styles.timelineDate}>
+                {dateLabel(episode.occurred_at)}
+              </Text>
+              <Text style={styles.episodeTitle}>{episode.name}</Text>
+              <Text style={styles.muted}>
+                Bệnh án #{episode.medical_record_id}
+              </Text>
+              <ActionButton
+                label="Xem chi tiết ghi nhận"
+                onPress={() => void openDetails(episode)}
+              />
+            </View>
           </View>
         ))}
 
@@ -685,7 +718,8 @@ export function LesionEpisodeScreen({
                   (confirmingDelete ? (
                     <View style={styles.confirmBox}>
                       <Text style={styles.error}>
-                        Xóa ghi nhận này sẽ xóa cả vị trí tổn thương và ảnh đã thêm. Bạn có muốn tiếp tục?
+                        Xóa ghi nhận này sẽ xóa cả vị trí tổn thương và ảnh đã
+                        thêm. Bạn có muốn tiếp tục?
                       </Text>
                       <ActionButton
                         label={saving ? "Đang xóa…" : "Xác nhận xóa"}
@@ -779,7 +813,8 @@ function EpisodeForm({
   return (
     <View style={styles.form}>
       <Text style={styles.formIntro}>
-        Chọn ngày và những điều bạn nhớ được. Bạn có thể bỏ qua thông tin không chắc chắn.
+        Chọn ngày và những điều bạn nhớ được. Bạn có thể bỏ qua thông tin không
+        chắc chắn.
       </Text>
       <View style={styles.field}>
         <DatePickerField
@@ -933,13 +968,14 @@ function TextButton({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
+  patientSafeArea: { backgroundColor: "#F7F6F2" },
   content: {
     flexGrow: 1,
     width: "100%",
     maxWidth: 850,
     alignSelf: "center",
     paddingHorizontal: 22,
-    paddingTop: 28,
+    paddingTop: 32,
     paddingBottom: 44,
   },
   eyebrow: {
@@ -948,12 +984,47 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1.1,
   },
+  patientHeader: { padding: 22, borderRadius: 22, backgroundColor: "#A62F3D" },
+  patientHeaderEyebrow: {
+    color: "#A62F3D",
+    fontSize: 11,
+    letterSpacing: 1.1,
+    fontFamily: typography.bold,
+  },
+  patientHeaderTitle: {
+    marginTop: 22,
+    color: "#FFFFFF",
+    fontSize: 27,
+    lineHeight: 35,
+    fontFamily: typography.extraBold,
+  },
+  patientHeaderText: {
+    marginTop: 8,
+    color: "#CDDFDB",
+    fontSize: 15,
+    lineHeight: 23,
+    fontFamily: typography.regular,
+  },
+  patientHeaderTag: {
+    alignSelf: "flex-start",
+    marginTop: 22,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 99,
+    backgroundColor: "#315251",
+  },
+  patientHeaderTagText: {
+    color: "#C9F3EA",
+    fontSize: 10,
+    letterSpacing: 0.5,
+    fontFamily: typography.bold,
+  },
   title: {
     marginTop: 12,
     color: appColors.ink,
     fontFamily: typography.extraBold,
     fontSize: fontSizes["3xl"],
-    lineHeight: 36,
+    lineHeight: 39,
     letterSpacing: -0.5,
   },
   sectionTitle: {
@@ -976,22 +1047,60 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   card: {
-    marginTop: 18,
-    padding: 18,
-    borderRadius: 18,
+    marginTop: 20,
+    padding: 20,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
   },
   episodeCard: {
-    marginTop: 14,
+    flex: 1,
+    marginBottom: 14,
     padding: 18,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
   },
+  timelineHeader: {
+    marginTop: 26,
+    marginBottom: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  timelineCount: {
+    color: appColors.primary,
+    fontFamily: typography.bold,
+    fontSize: 13,
+  },
+  timelineItem: { flexDirection: "row", gap: 12 },
+  timelineRail: { width: 18, alignItems: "center" },
+  timelineDot: {
+    width: 14,
+    height: 14,
+    marginTop: 20,
+    borderRadius: 7,
+    borderWidth: 4,
+    borderColor: appColors.primary,
+    backgroundColor: appColors.surface,
+  },
+  timelineLine: {
+    flex: 1,
+    width: 2,
+    marginTop: 5,
+    backgroundColor: appColors.border,
+  },
+  timelineDate: {
+    color: appColors.primaryDark,
+    fontFamily: typography.bold,
+    fontSize: 12,
+    letterSpacing: 0.4,
+  },
   episodeTitle: {
+    marginTop: 7,
     color: appColors.ink,
     fontFamily: typography.bold,
     fontSize: 18,
@@ -1005,10 +1114,12 @@ const styles = StyleSheet.create({
   },
   spinner: { marginVertical: 18 },
   choice: {
-    alignSelf: "flex-start",
+    alignSelf: "stretch",
+    minHeight: 52,
+    justifyContent: "center",
     marginTop: 9,
     paddingHorizontal: 13,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: appColors.border,
     borderRadius: 12,
@@ -1021,7 +1132,8 @@ const styles = StyleSheet.create({
   choiceText: {
     color: appColors.ink,
     fontFamily: typography.semiBold,
-    fontSize: 14,
+    fontSize: 15,
+    lineHeight: 22,
   },
   choiceTextSelected: { color: appColors.primary, fontWeight: "800" },
   form: { marginTop: 14 },
@@ -1059,12 +1171,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   input: {
-    minHeight: 48,
+    minHeight: 52,
     marginTop: 6,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: appColors.border,
-    borderRadius: 11,
+    borderRadius: 12,
     backgroundColor: appColors.canvas,
     color: appColors.ink,
     fontFamily: typography.regular,
@@ -1072,9 +1184,9 @@ const styles = StyleSheet.create({
   },
   multiline: { minHeight: 88, paddingTop: 12, textAlignVertical: "top" },
   inlineChoices: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-  optionChoice: { minHeight: 44, justifyContent: "center" },
+  optionChoice: { minHeight: 52, justifyContent: "center" },
   button: {
-    minHeight: 46,
+    minHeight: 52,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 13,

@@ -1,12 +1,11 @@
-
-import { appColors } from './app-theme';
+import { appColors } from "./app-theme";
 
 export const typography = {
-  regular: 'BeVietnamPro_400Regular',
-  medium: 'BeVietnamPro_500Medium',
-  semiBold: 'BeVietnamPro_600SemiBold',
-  bold: 'BeVietnamPro_700Bold',
-  extraBold: 'BeVietnamPro_800ExtraBold',
+  regular: "BeVietnamPro_400Regular",
+  medium: "BeVietnamPro_500Medium",
+  semiBold: "BeVietnamPro_600SemiBold",
+  bold: "BeVietnamPro_700Bold",
+  extraBold: "BeVietnamPro_800ExtraBold",
 };
 
 export const fontSizes = {
@@ -16,9 +15,9 @@ export const fontSizes = {
   md: 16,
   lg: 18,
   xl: 19,
-  '2xl': 22,
-  '3xl': 28,
-  '4xl': 32,
+  "2xl": 22,
+  "3xl": 28,
+  "4xl": 32,
 };
 
 export const palette = {
@@ -28,16 +27,16 @@ export const palette = {
   primaryLight: appColors.canvas,
 
   canvas: appColors.canvas,
-  surface: '#FFFFFF',
+  surface: "#FFFFFF",
 
   ink: appColors.ink,
-  text: '#24465D',
+  text: "#A62F3D",
   muted: appColors.muted,
 
   border: appColors.border,
-  divider: '#E8F1F7',
+  divider: "#E8F1F7",
 
-  success: '#15966B',
-  warning: '#D98B24',
-  danger: '#D34C4C',
+  success: "#15966B",
+  warning: "#D98B24",
+  danger: "#D34C4C",
 };

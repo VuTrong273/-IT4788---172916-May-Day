@@ -190,6 +190,7 @@ export function LoginPage() {
           </form>
 
           <div className="login-card-footer">
+            <p><Link to="/teacher">Đăng nhập backend thầy</Link></p>
             <div className="patient-app-hint">
               <strong>Bệnh nhân ngoại trú?</strong>
               <p>

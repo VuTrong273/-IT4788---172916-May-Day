@@ -1,5 +1,4 @@
-
-import { router } from 'expo-router';
+import { router } from "expo-router";
 import {
   Pressable,
   ScrollView,
@@ -7,108 +6,131 @@ import {
   Text,
   View,
   useWindowDimensions,
-} from 'react-native';
+} from "react-native";
 
-import { FeatureCard } from '@/components/feature-card';
-import { fontSizes, palette, typography } from '@/constants/typography';
-import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
-import { DoctorHome } from '@/features/doctor/doctor-home';
+import { FeatureCard } from "@/components/feature-card";
+import { appColors } from "@/constants/app-theme";
+import { fontSizes, palette, typography } from "@/constants/typography";
+import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
+import { DoctorHome } from "@/features/doctor/doctor-home";
 import {
   getDemoRole,
   getFeatureRoute,
   canOpenFeature,
-} from '@/features/navigation/feature-routes';
+  type FeatureRoute,
+} from "@/features/navigation/feature-routes";
 
 export default function HomeScreen() {
   const session = useAuthenticatedSession();
   const { width } = useWindowDimensions();
 
-  const role = session
-    ? getDemoRole(session.user)
-    : null;
+  const role = session ? getDemoRole(session.user) : null;
 
   const quickSlugs =
-    role === 'patient'
-      ? ['my-medical-records', 'my-results', 'uas7', 'create-medical-record']
-      : role === 'admin'
-        ? ['admin-users', 'clinic-branches', 'templates', 'access-control']
+    role === "patient"
+      ? [
+          "create-medical-record",
+          "my-medical-records",
+          "lesion-tracking",
+          "uas7",
+          "my-results",
+        ]
+      : role === "admin"
+        ? ["admin-users", "clinic-branches", "templates", "access-control"]
         : [];
 
   const quickFeatures = quickSlugs
     .map(getFeatureRoute)
-    .filter((item): item is NonNullable<typeof item> => item !== undefined && canOpenFeature(session, item.slug));
+    .filter(
+      (item): item is NonNullable<typeof item> =>
+        item !== undefined && canOpenFeature(session, item.slug),
+    );
   const primaryFeature = quickFeatures[0];
 
   if (!session) {
     return <View style={styles.empty} />;
   }
 
-  if (role === 'doctor') {
+  if (role === "doctor") {
     return <DoctorHome fullName={session.user.full_name} />;
   }
 
   const firstName =
-    session.user.full_name.trim().split(/\s+/).at(-1) ||
-    session.user.full_name;
+    session.user.full_name.trim().split(/\s+/).at(-1) || session.user.full_name;
 
-  const isAdmin = role === 'admin';
+  if (role === "patient") {
+    return <PatientHome firstName={firstName} features={quickFeatures} />;
+  }
+
+  const isAdmin = role === "admin";
   const isWide = width >= 900;
 
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={[
-        styles.content,
-        isWide && styles.contentWide,
-      ]}
+      contentContainerStyle={[styles.content, isWide && styles.contentWide]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heading}>
-        <Text style={styles.eyebrow}>{isAdmin ? 'QUẢN TRỊ HỆ THỐNG' : 'SỨC KHỎE CỦA BẠN'}</Text>
-
-        <Text style={styles.greeting}>
-          Xin chào, {firstName}!
+        <Text style={styles.eyebrow}>
+          {isAdmin ? "QUẢN TRỊ HỆ THỐNG" : "SỨC KHỎE CỦA BẠN"}
         </Text>
 
+        <Text style={styles.greeting}>Xin chào, {firstName}!</Text>
+
         <Text style={styles.subtitle}>
-          {isAdmin ? 'Các công cụ quản lý bạn được phép sử dụng.' : 'Chọn việc bạn muốn thực hiện hôm nay.'}
+          {isAdmin
+            ? "Các công cụ quản lý bạn được phép sử dụng."
+            : "Chọn việc bạn muốn thực hiện hôm nay."}
         </Text>
       </View>
 
-      {primaryFeature ? <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${primaryFeature.title}. ${primaryFeature.description}`}
-        onPress={() => router.push({ pathname: '/feature/[slug]', params: { slug: primaryFeature.slug } })}
-        style={({ pressed }) => [styles.hero, pressed && styles.pressed]}
-      >
-        <View style={styles.heroCircle} />
+      {primaryFeature ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${primaryFeature.title}. ${primaryFeature.description}`}
+          onPress={() =>
+            router.push({
+              pathname: "/feature/[slug]",
+              params: { slug: primaryFeature.slug },
+            })
+          }
+          style={({ pressed }) => [styles.hero, pressed && styles.pressed]}
+        >
+          <View style={styles.heroCircle} />
 
-        <View style={styles.heroTop}>
-          <Text style={styles.heroEyebrow}>{isAdmin ? 'QUẢN LÝ NHANH' : 'HỒ SƠ CỦA BẠN'}</Text>
-        </View>
+          <View style={styles.heroTop}>
+            <Text style={styles.heroEyebrow}>
+              {isAdmin ? "QUẢN LÝ NHANH" : "BẮT ĐẦU CHĂM SÓC"}
+            </Text>
+          </View>
 
-        <Text style={styles.heroTitle}>
-          {primaryFeature.title}
-        </Text>
+          <Text style={styles.heroTitle}>{primaryFeature.title}</Text>
 
-        <Text style={styles.heroDescription}>
-          {primaryFeature.description}
-        </Text>
-        <View style={styles.heroAction}><Text style={styles.heroActionText}>Mở {primaryFeature.title.toLowerCase()}</Text><Text style={styles.heroActionArrow}>›</Text></View>
-      </Pressable> : null}
+          <Text style={styles.heroDescription}>
+            {primaryFeature.description}
+          </Text>
+          <View style={styles.heroAction}>
+            <Text style={styles.heroActionText}>
+              Mở {primaryFeature.title.toLowerCase()}
+            </Text>
+            <Text style={styles.heroActionArrow}>→</Text>
+          </View>
+        </Pressable>
+      ) : null}
 
       {quickFeatures.length > 1 ? (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeadingCopy}>
               <Text style={styles.sectionTitle}>
-                {isAdmin ? 'Khu vực quản lý' : 'Việc bạn có thể làm tiếp'}
+                {isAdmin ? "Khu vực quản lý" : "Theo dõi sức khỏe của bạn"}
               </Text>
 
               <Text style={styles.sectionSubtitle}>
                 {isAdmin
-                  ? 'Chọn công việc cần xử lý'
-                  : 'Hồ sơ và công cụ theo dõi của bạn'}
+                  ? "Chọn công việc cần xử lý"
+                  : "Chọn một việc để tiếp tục"}
               </Text>
             </View>
 
@@ -119,17 +141,14 @@ export default function HomeScreen() {
 
           <View style={styles.featureList}>
             {quickFeatures.slice(1).map((feature) => (
-              <FeatureCard
-                feature={feature}
-                key={feature.slug}
-              />
+              <FeatureCard feature={feature} key={feature.slug} />
             ))}
           </View>
         </View>
       ) : !primaryFeature ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/account')}
+          onPress={() => router.push("/account")}
           style={({ pressed }) => [
             styles.accountCard,
             pressed && styles.pressed,
@@ -140,9 +159,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.accountContent}>
-            <Text style={styles.accountCardTitle}>
-              Thông tin tài khoản
-            </Text>
+            <Text style={styles.accountCardTitle}>Thông tin tài khoản</Text>
 
             <Text style={styles.accountCardText}>
               Xem hồ sơ, bảo mật và email khôi phục.
@@ -152,12 +169,274 @@ export default function HomeScreen() {
           <Text style={styles.accountArrow}>›</Text>
         </Pressable>
       ) : null}
+    </ScrollView>
+  );
+}
 
+function PatientHome({
+  firstName,
+  features,
+}: {
+  firstName: string;
+  features: FeatureRoute[];
+}) {
+  const createFeature = features.find(
+    (item) => item.slug === "create-medical-record",
+  );
+  const otherFeatures = features.filter(
+    (item) => item.slug !== "create-medical-record",
+  );
+
+  return (
+    <ScrollView
+      style={styles.patientRoot}
+      contentContainerStyle={styles.patientContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.patientBrandRow}>
+        <View style={styles.patientBrandMark}>
+          <Text style={styles.patientBrandMarkText}>+</Text>
+        </View>
+        <Text style={styles.patientBrandName}>MAY DAY</Text>
+        <Text style={styles.patientBrandCaption}>SỨC KHỎE CỦA BẠN</Text>
+      </View>
+
+      <Text style={styles.patientEyebrow}>KHÔNG GIAN BỆNH NHÂN</Text>
+      <Text style={styles.patientGreeting}>Chào {firstName},</Text>
+      <Text style={styles.patientHeadline}>Chăm sóc sức khỏe mỗi ngày.</Text>
+      <Text style={styles.patientIntro}>
+        Bệnh án, hình ảnh tổn thương và nhật ký theo dõi của bạn ở cùng một nơi.
+      </Text>
+
+      {createFeature ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Tạo bệnh án. ${createFeature.description}`}
+          onPress={() =>
+            router.push({
+              pathname: "/feature/[slug]",
+              params: { slug: createFeature.slug },
+            })
+          }
+          style={({ pressed }) => [
+            styles.patientHero,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.patientHeroTop}>
+            <Text style={styles.patientHeroKicker}>BẮT ĐẦU TỪ ĐÂY</Text>
+            <Text style={styles.patientHeroIndex}>01 / HỒ SƠ KHÁM</Text>
+          </View>
+          <Text style={styles.patientHeroTitle}>Tạo bệnh án mới</Text>
+          <Text style={styles.patientHeroDescription}>
+            Trả lời câu hỏi ban đầu và tiếp tục điền hồ sơ theo từng phần.
+          </Text>
+          <View style={styles.patientHeroAction}>
+            <Text style={styles.patientHeroActionText}>Bắt đầu khai báo</Text>
+            <Text style={styles.patientHeroActionArrow}>→</Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      {otherFeatures.length > 0 ? (
+        <View style={styles.patientSection}>
+          <Text style={styles.patientSectionEyebrow}>HỒ SƠ & THEO DÕI</Text>
+          <Text style={styles.patientSectionTitle}>Tiếp tục chăm sóc</Text>
+          <Text style={styles.patientSectionHint}>
+            Chọn mục bạn muốn xem hoặc cập nhật hôm nay.
+          </Text>
+          <View style={styles.patientFeatureList}>
+            {otherFeatures.map((feature) => (
+              <FeatureCard feature={feature} key={feature.slug} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {!createFeature && otherFeatures.length === 0 ? (
+        <View style={styles.patientEmpty}>
+          <Text style={styles.patientEmptyTitle}>
+            Chưa có chức năng được cấp quyền
+          </Text>
+          <Text style={styles.patientSectionHint}>
+            Bạn vẫn có thể xem thông tin tài khoản của mình.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/account")}
+            style={styles.patientEmptyAction}
+          >
+            <Text style={styles.patientEmptyActionText}>Mở tài khoản →</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  patientRoot: { flex: 1, backgroundColor: "#F7F6F2" },
+  patientContent: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+    paddingHorizontal: 22,
+    paddingTop: 26,
+    paddingBottom: 60,
+  },
+  patientBrandRow: { flexDirection: "row", alignItems: "center", gap: 9 },
+  patientBrandMark: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    backgroundColor: appColors.primary,
+  },
+  patientBrandMarkText: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    lineHeight: 26,
+    fontFamily: typography.bold,
+  },
+  patientBrandName: {
+    color: "#142727",
+    fontSize: 15,
+    letterSpacing: 1.1,
+    fontFamily: typography.bold,
+  },
+  patientBrandCaption: {
+    marginLeft: "auto",
+    color: "#6D7C78",
+    fontSize: 10,
+    letterSpacing: 0.6,
+    fontFamily: typography.bold,
+  },
+  patientEyebrow: {
+    marginTop: 38,
+    color: appColors.primaryDark,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    fontFamily: typography.bold,
+  },
+  patientGreeting: {
+    marginTop: 10,
+    color: "#A62F3D",
+    fontSize: 29,
+    lineHeight: 38,
+    fontFamily: typography.extraBold,
+  },
+  patientHeadline: {
+    color: "#142727",
+    fontSize: 31,
+    lineHeight: 39,
+    fontFamily: typography.extraBold,
+  },
+  patientIntro: {
+    maxWidth: 560,
+    marginTop: 12,
+    color: "#5E716E",
+    fontSize: 15,
+    lineHeight: 24,
+    fontFamily: typography.regular,
+  },
+  patientHero: {
+    marginTop: 28,
+    padding: 22,
+    borderRadius: 22,
+    backgroundColor: "#A62F3D",
+  },
+  patientHeroTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  patientHeroKicker: {
+    color: "#A62F3D",
+    fontSize: 11,
+    letterSpacing: 1.1,
+    fontFamily: typography.bold,
+  },
+  patientHeroIndex: {
+    color: "#A9C0BC",
+    fontSize: 10,
+    fontFamily: typography.medium,
+  },
+  patientHeroTitle: {
+    marginTop: 30,
+    color: "#FFFFFF",
+    fontSize: 24,
+    lineHeight: 31,
+    fontFamily: typography.bold,
+  },
+  patientHeroDescription: {
+    marginTop: 8,
+    color: "#CDDFDB",
+    fontSize: 15,
+    lineHeight: 23,
+    fontFamily: typography.regular,
+  },
+  patientHeroAction: {
+    minHeight: 54,
+    marginTop: 24,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  patientHeroActionText: {
+    color: "#164F55",
+    fontSize: 15,
+    fontFamily: typography.bold,
+  },
+  patientHeroActionArrow: { color: "#164F55", fontSize: 23 },
+  patientSection: { marginTop: 34 },
+  patientSectionEyebrow: {
+    color: appColors.primaryDark,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    fontFamily: typography.bold,
+  },
+  patientSectionTitle: {
+    marginTop: 7,
+    color: "#142727",
+    fontSize: 23,
+    lineHeight: 30,
+    fontFamily: typography.bold,
+  },
+  patientSectionHint: {
+    marginTop: 5,
+    color: "#5E716E",
+    fontSize: 14,
+    lineHeight: 21,
+    fontFamily: typography.regular,
+  },
+  patientFeatureList: { marginTop: 19, gap: 11 },
+  patientEmpty: {
+    marginTop: 28,
+    padding: 20,
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+  },
+  patientEmptyTitle: {
+    color: "#142727",
+    fontSize: 17,
+    fontFamily: typography.bold,
+  },
+  patientEmptyAction: {
+    minHeight: 48,
+    marginTop: 14,
+    justifyContent: "center",
+  },
+  patientEmptyActionText: {
+    color: appColors.primaryDark,
+    fontSize: 15,
+    fontFamily: typography.bold,
+  },
   root: {
     flex: 1,
     backgroundColor: palette.canvas,
@@ -168,11 +447,11 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    width: '100%',
+    width: "100%",
     maxWidth: 820,
-    alignSelf: 'center',
+    alignSelf: "center",
     paddingHorizontal: 22,
-    paddingTop: 22,
+    paddingTop: 28,
     paddingBottom: 48,
   },
   contentWide: {
@@ -192,7 +471,8 @@ const styles = StyleSheet.create({
     marginTop: 10,
     color: palette.ink,
     fontFamily: typography.extraBold,
-    fontSize: fontSizes['3xl'],
+    fontSize: fontSizes["3xl"],
+    lineHeight: 39,
   },
   subtitle: {
     marginTop: 8,
@@ -202,13 +482,13 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   hero: {
-    overflow: 'hidden',
-    position: 'relative',
-    marginTop: 24,
-    borderRadius: 22,
+    overflow: "hidden",
+    position: "relative",
+    marginTop: 28,
+    borderRadius: 24,
     backgroundColor: palette.primary,
     paddingHorizontal: 22,
-    paddingVertical: 24,
+    paddingVertical: 28,
     shadowColor: palette.primary,
     shadowOffset: { width: 0, height: 7 },
     shadowOpacity: 0.15,
@@ -216,29 +496,29 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   heroCircle: {
-    position: 'absolute',
+    position: "absolute",
     width: 190,
     height: 190,
     right: -65,
     top: -90,
     borderWidth: 24,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: "rgba(255,255,255,0.16)",
     borderRadius: 100,
   },
   heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   heroEyebrow: {
-    color: '#E5F5FF',
+    color: "#E5F5FF",
     fontFamily: typography.bold,
     fontSize: fontSizes.xs,
     letterSpacing: 1.1,
   },
   heroTitle: {
     marginTop: 18,
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontFamily: typography.extraBold,
     fontSize: 24,
     lineHeight: 33,
@@ -246,17 +526,17 @@ const styles = StyleSheet.create({
   heroDescription: {
     maxWidth: 560,
     marginTop: 11,
-    color: '#F0FAFF',
+    color: "#F0FAFF",
     fontFamily: typography.regular,
     fontSize: fontSizes.base,
     lineHeight: 22,
   },
   heroAction: {
-    minHeight: 46,
+    minHeight: 52,
     marginTop: 21,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderRadius: 12,
     backgroundColor: palette.surface,
     paddingHorizontal: 16,
@@ -271,9 +551,9 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
     marginBottom: 16,
   },
@@ -294,22 +574,22 @@ const styles = StyleSheet.create({
   sectionIcon: {
     width: 39,
     height: 39,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 12,
     backgroundColor: palette.primarySoft,
   },
   sectionIconText: {
     color: palette.primary,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   featureList: {
     gap: 12,
   },
   accountCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 14,
     marginTop: 30,
     borderWidth: 1,
@@ -317,7 +597,7 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     backgroundColor: palette.surface,
     padding: 18,
-    shadowColor: '#477C9A',
+    shadowColor: "#477C9A",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -326,8 +606,8 @@ const styles = StyleSheet.create({
   accountIcon: {
     width: 44,
     height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 13,
     backgroundColor: palette.primarySoft,
   },

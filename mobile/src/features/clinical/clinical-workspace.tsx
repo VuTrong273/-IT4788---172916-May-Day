@@ -8,6 +8,7 @@ import { typography } from '@/constants/typography';
 import type { Session } from '@/features/auth/session';
 import { canAccess } from '@/features/auth/permissions';
 import { getDemoRole } from '@/features/navigation/feature-routes';
+import { AppIcon } from '@/components/ui/app-icon';
 import { medicalRecordsApi, type MedicalRecord, type PatientHistoryItem } from '@/features/doctor/medical-records-api';
 import { ClinicalRecordPanel } from './clinical-record-panel';
 
@@ -22,6 +23,7 @@ export function ClinicalWorkspace({ session, recordId, initialMode = 'lab' }: {
   const [record, setRecord] = useState<MedicalRecord | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [showAllVisits, setShowAllVisits] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -64,26 +66,36 @@ export function ClinicalWorkspace({ session, recordId, initialMode = 'lab' }: {
   const activeMode = available.find((item) => item.value === mode)?.value ?? available[0]?.value;
   const canWrite = !!record && getDemoRole(session.user) === 'doctor' &&
     record.assigned_doctor_id === session.user.user_id && record.status === 'in_progress';
+  const patientView = getDemoRole(session.user) === 'patient';
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+    <SafeAreaView style={[styles.safeArea, patientView && styles.patientSafeArea]} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.eyebrow}>THÔNG TIN ĐIỀU TRỊ</Text>
-        <Text style={styles.title}>{recordId ? initialMode === 'lab' ? 'Xét nghiệm' : 'Đơn thuốc' : 'Kết quả và đơn thuốc'}</Text>
-        <Text style={styles.description}>{recordId ? `Bệnh án #${recordId}` : 'Chọn lần khám để xem kết quả và hướng dẫn dùng thuốc của bác sĩ.'}</Text>
+        <View style={patientView && styles.patientHeader}>
+          <Text style={[styles.eyebrow, patientView && styles.patientEyebrow]}>THÔNG TIN ĐIỀU TRỊ</Text>
+          <Text style={[styles.title, patientView && styles.patientTitle]}>{recordId ? initialMode === 'lab' ? 'Xét nghiệm' : 'Đơn thuốc' : 'Kết quả và đơn thuốc'}</Text>
+          <Text style={[styles.description, patientView && styles.patientDescription]}>{recordId ? `Bệnh án #${recordId}` : 'Xem thông tin bác sĩ đã ghi nhận theo từng lần khám.'}</Text>
+        </View>
         {loading ? <ActivityIndicator accessibilityLabel="Đang tải thông tin điều trị" color={appColors.primary} style={styles.loading} /> : null}
         {error ? <View style={styles.card} accessibilityLiveRegion="polite"><Text style={styles.error}>{error}</Text><Pressable accessibilityRole="button" style={styles.action} onPress={() => setRevision((value) => value + 1)}><Text style={styles.link}>Thử lại</Text></Pressable></View> : null}
         {!loading && !error ? <>
           {!recordId && history.length === 0 ? <View style={styles.card}><Text style={styles.cardTitle}>Chưa có lịch sử khám</Text><Text style={styles.description}>Kết quả xét nghiệm và đơn thuốc sẽ xuất hiện theo từng bệnh án sau khi bác sĩ ghi nhận.</Text></View> : null}
           {!recordId && history.length ? <View style={styles.selector}>
-            <Text style={styles.cardTitle}>Lần khám</Text>
-            <View style={styles.recordOptions}>{history.map((item) => <Pressable key={item.medical_record_id} accessibilityRole="radio" accessibilityState={{ selected: selectedId === item.medical_record_id }} onPress={() => setSelectedId(item.medical_record_id)} style={[styles.recordOption, selectedId === item.medical_record_id && styles.selected]}>
-              <Text style={styles.recordLabel}>{new Date(item.created_at).toLocaleDateString('vi-VN')}</Text><Text style={styles.date}>Bệnh án #{item.medical_record_id}</Text>
+            <Text style={styles.selectorEyebrow}>LỊCH SỬ KHÁM</Text>
+            <Text style={styles.selectorTitle}>Chọn lần khám</Text>
+            <View style={styles.recordOptions}>{history.slice(0, showAllVisits ? undefined : 3).map((item, index) => <Pressable key={item.medical_record_id} accessibilityRole="radio" accessibilityState={{ selected: selectedId === item.medical_record_id }} onPress={() => setSelectedId(item.medical_record_id)} style={[styles.recordOption, selectedId === item.medical_record_id && styles.selected]}>
+              <View style={styles.visitCopy}>
+                <Text style={[styles.visitNumber, selectedId === item.medical_record_id && styles.visitNumberSelected]}>LẦN KHÁM {history.length - index}</Text>
+                <Text style={styles.recordLabel}>{new Date(item.created_at).toLocaleDateString('vi-VN')}</Text>
+                <Text style={styles.date}>Bệnh án #{item.medical_record_id}</Text>
+              </View>
+              <View style={[styles.visitRadio, selectedId === item.medical_record_id && styles.visitRadioSelected]}>{selectedId === item.medical_record_id ? <Text style={styles.visitRadioCheck}>✓</Text> : null}</View>
             </Pressable>)}</View>
+            {history.length > 3 ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAllVisits }} onPress={() => setShowAllVisits((current) => !current)} style={styles.showVisitsButton}><Text style={styles.showVisitsText}>{showAllVisits ? 'Thu gọn các lần khám' : `Xem thêm ${history.length - 3} lần khám`}</Text></Pressable> : null}
           </View> : null}
           {id && selected ? <>
-            {selected.instructions ? <View style={styles.instructionsCard}><Text style={styles.cardTitle}>Lời dặn của bác sĩ</Text><Text style={styles.instructions}>{selected.instructions}</Text></View> : null}
-            <View style={styles.tabs}>{available.map((item) => <Pressable key={item.value} accessibilityRole="tab" accessibilityState={{ selected: activeMode === item.value }} onPress={() => setMode(item.value)} style={[styles.tab, activeMode === item.value && styles.activeTab]}><Text style={[styles.tabText, activeMode === item.value && styles.activeText]}>{item.label}</Text></Pressable>)}</View>
+            {selected.instructions ? <View style={styles.instructionsCard}><Text style={styles.instructionsEyebrow}>LỜI DẶN CỦA BÁC SĨ</Text><Text style={styles.instructions}>{selected.instructions}</Text></View> : null}
+            <View style={styles.tabs}>{available.map((item) => <Pressable key={item.value} accessibilityRole="tab" accessibilityState={{ selected: activeMode === item.value }} onPress={() => setMode(item.value)} style={[styles.tab, activeMode === item.value && styles.activeTab]}><AppIcon name={item.value === 'lab' ? 'labs' : 'prescriptions'} size={23} color={activeMode === item.value ? appColors.surface : appColors.primary} /><Text style={[styles.tabText, activeMode === item.value && styles.activeText]}>{item.label}</Text></Pressable>)}</View>
             {activeMode ? <ClinicalRecordPanel key={`${id}-${activeMode}`} session={session} recordId={id} mode={activeMode} canWrite={canWrite} /> : <View style={styles.card}><Text style={styles.description}>Bạn chưa được cấp quyền xem kết quả hoặc đơn thuốc của bệnh án này.</Text></View>}
             {canAccess(session, 'GET', `/medical_records/${id}`) ? <Pressable accessibilityRole="button" style={styles.action} onPress={() => router.push({ pathname: '/medical-records/[id]', params: { id: String(id) } })}><Text style={styles.link}>Xem đầy đủ bệnh án #{id} ›</Text></Pressable> : null}
           </> : null}
@@ -95,27 +107,43 @@ export function ClinicalWorkspace({ session, recordId, initialMode = 'lab' }: {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  content: { padding: 20, paddingBottom: 36, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  patientSafeArea: { backgroundColor: '#FFFFFF' },
+  content: { paddingHorizontal: 22, paddingTop: 28, paddingBottom: 44, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  patientHeader: { padding: 24, borderRadius: 22, backgroundColor: '#B42332' },
+  patientEyebrow: { color: '#FFFFFF', fontSize: 13 },
+  patientTitle: { color: appColors.surface, fontSize: 32, lineHeight: 42, marginTop: 16 },
+  patientDescription: { color: '#FFFFFF', fontSize: 17, lineHeight: 26 },
   eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
-  title: { color: appColors.ink, fontFamily: typography.extraBold, fontSize: 26, marginTop: 8 },
-  description: { color: appColors.muted, fontFamily: typography.regular, fontSize: 15, lineHeight: 23, marginTop: 6 },
+  title: { color: appColors.ink, fontFamily: typography.extraBold, fontSize: 28, lineHeight: 38, marginTop: 10 },
+  description: { color: appColors.muted, fontFamily: typography.regular, fontSize: 17, lineHeight: 26, marginTop: 6 },
   loading: { marginVertical: 28 },
-  card: { padding: 16, marginTop: 16, borderRadius: 14, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
-  instructionsCard: { padding: 16, marginTop: 18, borderRadius: 14, borderWidth: 1, borderColor: appColors.primary, backgroundColor: appColors.primarySoft },
+  card: { padding: 20, marginTop: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
+  instructionsCard: { padding: 20, marginTop: 20, borderRadius: 18, borderWidth: 1, borderColor: appColors.primary, backgroundColor: appColors.primarySoft },
+  instructionsEyebrow: { color: appColors.primaryDark, fontFamily: typography.bold, fontSize: 11, letterSpacing: 0.8 },
   cardTitle: { color: appColors.ink, fontFamily: typography.bold, fontSize: 16 },
-  selector: { marginTop: 22, gap: 10 },
-  recordOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  recordOption: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 48, borderWidth: 1, borderColor: appColors.border, borderRadius: 12, backgroundColor: appColors.surface, gap: 3 },
+  selector: { marginTop: 26, gap: 10 },
+  selectorEyebrow: { color: appColors.primary, fontFamily: typography.bold, fontSize: 13, letterSpacing: 0.8 },
+  selectorTitle: { color: appColors.ink, fontFamily: typography.bold, fontSize: 22 },
+  recordOptions: { gap: 10 },
+  recordOption: { minHeight: 82, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1.5, borderColor: appColors.border, borderRadius: 16, backgroundColor: appColors.surface },
+  visitCopy: { flex: 1, gap: 3 },
+  visitRadio: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: appColors.border, alignItems: 'center', justifyContent: 'center' },
+  visitRadioSelected: { borderColor: appColors.primary, backgroundColor: appColors.primary },
+  visitRadioCheck: { color: appColors.surface, fontSize: 17, fontWeight: '800' },
+  showVisitsButton: { minHeight: 56, justifyContent: 'center', alignItems: 'center', borderRadius: 13, borderWidth: 1, borderColor: appColors.border },
+  showVisitsText: { color: appColors.primaryDark, fontFamily: typography.bold, fontSize: 16 },
   selected: { borderColor: appColors.primary, backgroundColor: appColors.primarySoft },
-  recordLabel: { color: appColors.ink, fontSize: 14, fontWeight: '700' },
-  date: { color: appColors.muted, fontSize: 12 },
-  tabs: { marginTop: 20, flexDirection: 'row', gap: 6, padding: 4, borderRadius: 12, backgroundColor: '#E6EFF5' },
-  tab: { flex: 1, minHeight: 44, padding: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
-  activeTab: { backgroundColor: appColors.surface },
-  tabText: { color: appColors.muted, fontFamily: typography.semiBold, fontSize: 14, textAlign: 'center' },
-  activeText: { color: appColors.primary },
-  instructions: { marginTop: 8, color: appColors.ink, fontFamily: typography.regular, fontSize: 15, lineHeight: 23 },
+  visitNumber: { color: appColors.muted, fontFamily: typography.bold, fontSize: 12, letterSpacing: 0.5 },
+  visitNumberSelected: { color: appColors.primaryDark },
+  recordLabel: { color: appColors.ink, fontSize: 18, fontWeight: '700' },
+  date: { color: appColors.muted, fontSize: 15 },
+  tabs: { marginTop: 24, flexDirection: 'row', gap: 10 },
+  tab: { flex: 1, minHeight: 88, padding: 13, alignItems: 'flex-start', justifyContent: 'space-between', borderRadius: 16, borderWidth: 1.5, borderColor: appColors.border, backgroundColor: appColors.surface },
+  activeTab: { borderColor: appColors.primaryDark, backgroundColor: appColors.primaryDark },
+  tabText: { color: appColors.ink, fontFamily: typography.bold, fontSize: 16, lineHeight: 23 },
+  activeText: { color: appColors.surface },
+  instructions: { marginTop: 8, color: appColors.ink, fontFamily: typography.regular, fontSize: 17, lineHeight: 26 },
   error: { color: '#A62F3D', fontSize: 14, lineHeight: 21 },
-  action: { minHeight: 44, justifyContent: 'center', marginTop: 12 },
-  link: { color: appColors.primary, fontSize: 14, fontWeight: '700' },
+  action: { minHeight: 56, justifyContent: 'center', marginTop: 12 },
+  link: { color: appColors.primary, fontSize: 16, fontWeight: '700' },
 });

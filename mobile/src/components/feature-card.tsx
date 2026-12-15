@@ -1,11 +1,10 @@
+import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-
-import { appColors } from '@/constants/app-theme';
-import { fontSizes, typography } from '@/constants/typography';
-import type { FeatureRoute } from '@/features/navigation/feature-routes';
-import { AppIcon } from './ui/app-icon';
+import { appColors } from "@/constants/app-theme";
+import { fontSizes, typography } from "@/constants/typography";
+import type { FeatureRoute } from "@/features/navigation/feature-routes";
+import { AppIcon } from "./ui/app-icon";
 
 type Props = {
   feature: FeatureRoute;
@@ -13,17 +12,14 @@ type Props = {
   prominent?: boolean;
 };
 
-export function FeatureCard({
-  feature,
-  prominent = false,
-}: Props) {
+export function FeatureCard({ feature, prominent = false }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${feature.title}. ${feature.description}`}
       onPress={() =>
         router.push({
-          pathname: '/feature/[slug]',
+          pathname: "/feature/[slug]",
           params: { slug: feature.slug },
         })
       }
@@ -34,7 +30,11 @@ export function FeatureCard({
       ]}
     >
       <View style={[styles.iconBox, prominent && styles.prominentIconBox]}>
-        <AppIcon name={feature.slug} size={23} color={prominent ? '#FFFFFF' : appColors.primary} />
+        <AppIcon
+          name={feature.slug}
+          size={23}
+          color={prominent ? "#FFFFFF" : appColors.primary}
+        />
       </View>
 
       <View style={styles.copy}>
@@ -47,17 +47,18 @@ export function FeatureCard({
 
         <Text
           numberOfLines={2}
-          style={[
-            styles.description,
-            prominent && styles.prominentDescription,
-          ]}
+          style={[styles.description, prominent && styles.prominentDescription]}
         >
           {feature.description}
         </Text>
       </View>
 
       <View style={[styles.arrowBox, prominent && styles.prominentArrowBox]}>
-        <AppIcon name="chevron" size={17} color={prominent ? '#FFFFFF' : appColors.muted} />
+        <AppIcon
+          name="chevron"
+          size={17}
+          color={prominent ? "#FFFFFF" : appColors.muted}
+        />
       </View>
     </Pressable>
   );
@@ -65,16 +66,16 @@ export function FeatureCard({
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 96,
-    flexDirection: 'row',
-    alignItems: 'center',
+    minHeight: 104,
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     borderWidth: 1,
     borderColor: appColors.border,
-    borderRadius: 16,
+    borderRadius: 18,
     backgroundColor: appColors.surface,
-    padding: 17,
-    shadowColor: '#477C9A',
+    padding: 18,
+    shadowColor: "#A62F3D",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0,
     shadowRadius: 8,
@@ -89,15 +90,15 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.99 }],
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 13,
     backgroundColor: appColors.primarySoft,
   },
   prominentIconBox: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
   iconText: {
     color: appColors.primary,
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.md,
   },
   prominentIconText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: fontSizes.lg,
   },
   copy: {
@@ -118,28 +119,28 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.md,
   },
   prominentText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
   },
   description: {
     marginTop: 5,
     color: appColors.muted,
     fontFamily: typography.regular,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 22,
   },
   prominentDescription: {
-    color: '#EAF7FF',
+    color: "#EAF7FF",
   },
   arrowBox: {
     width: 30,
     height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 9,
     backgroundColor: appColors.canvas,
   },
   prominentArrowBox: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: "rgba(255,255,255,0.16)",
   },
   arrow: {
     color: appColors.primary,

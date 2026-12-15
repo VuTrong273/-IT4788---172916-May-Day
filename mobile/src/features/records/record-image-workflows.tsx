@@ -284,7 +284,10 @@ export function RecordImageLibrary({
         </View>
       ) : null}
       {!loading && !loadError && images.length === 0 ? (
-        <Text style={styles.meta}>Máy chủ trả về chưa có ảnh nào.</Text>
+        <View style={styles.emptyGallery}>
+          <Text style={styles.emptyTitle}>Chưa có ảnh trong bệnh án</Text>
+          <Text style={styles.meta}>Ảnh đã tải lên sẽ xuất hiện tại đây để bạn xem lại.</Text>
+        </View>
       ) : null}
       {images.map((image) => (
         <View key={String(image.id)} style={styles.galleryItem}>
@@ -620,25 +623,27 @@ function TextButton({
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 16, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface, gap: 12 },
-  title: { color: appColors.ink, fontSize: 18, fontWeight: '800' },
-  subtitle: { color: appColors.ink, fontSize: 14, fontWeight: '800' },
-  meta: { color: appColors.muted, fontSize: 12, lineHeight: 18 },
+  card: { marginTop: 18, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface, gap: 14 },
+  title: { color: appColors.ink, fontSize: 19, fontWeight: '800' },
+  subtitle: { color: appColors.ink, fontSize: 16, fontWeight: '800' },
+  meta: { color: appColors.muted, fontSize: 14, lineHeight: 21 },
+  emptyGallery: { padding: 18, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: appColors.border, backgroundColor: appColors.canvas, gap: 6 },
+  emptyTitle: { color: appColors.ink, fontSize: 15, fontWeight: '700' },
   loading: { marginVertical: 8 },
   galleryItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: appColors.border },
-  galleryImage: { width: 76, height: 76, borderRadius: 10, backgroundColor: appColors.canvas },
-  previewImage: { width: 88, height: 88, borderRadius: 10, backgroundColor: appColors.canvas },
+  galleryImage: { width: 82, height: 82, borderRadius: 12, backgroundColor: appColors.canvas },
+  previewImage: { width: 88, height: 88, borderRadius: 12, backgroundColor: appColors.canvas },
   missingPreview: { width: 88, height: 76, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: appColors.canvas },
   filePreview: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: appColors.border, borderRadius: 12, backgroundColor: appColors.canvas },
   fileDetails: { flex: 1, gap: 4 },
-  fileName: { color: appColors.ink, fontSize: 13, fontWeight: '700' },
+  fileName: { color: appColors.ink, fontSize: 15, lineHeight: 22, fontWeight: '700' },
   imageWorkflow: { marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: appColors.canvas, gap: 9 },
   linkedImage: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: appColors.border },
   pendingCard: { padding: 10, borderRadius: 10, borderWidth: 1, borderColor: appColors.border },
-  button: { minHeight: 42, justifyContent: 'center', alignItems: 'center', marginTop: 4, paddingHorizontal: 13, borderRadius: 10, backgroundColor: appColors.primary },
-  buttonText: { color: appColors.surface, fontSize: 13, fontWeight: '800' },
-  textButton: { minHeight: 38, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 5 },
-  link: { color: appColors.primaryDark, fontSize: 13, fontWeight: '700' },
+  button: { minHeight: 52, justifyContent: 'center', alignItems: 'center', marginTop: 4, paddingHorizontal: 16, borderRadius: 13, backgroundColor: appColors.primary },
+  buttonText: { color: appColors.surface, fontSize: 15, fontWeight: '800' },
+  textButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 5 },
+  link: { color: appColors.primaryDark, fontSize: 14, fontWeight: '700' },
   inlineActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   error: { color: '#A62F3D', fontSize: 12, lineHeight: 18 },
   success: { color: '#117447', fontSize: 12, fontWeight: '700', lineHeight: 18 },

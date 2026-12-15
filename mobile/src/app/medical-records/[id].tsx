@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,16 +8,16 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { appColors } from '@/constants/app-theme';
-import { ClinicalRecordPanel } from '@/features/clinical/clinical-record-panel';
-import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
+import { appColors } from "@/constants/app-theme";
+import { ClinicalRecordPanel } from "@/features/clinical/clinical-record-panel";
+import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
 import {
   QuestionImageWorkflow,
   RecordImageLibrary,
-} from '@/features/records/record-image-workflows';
+} from "@/features/records/record-image-workflows";
 import {
   medicalRecordsApi,
   type AnswerInput,
@@ -27,9 +27,9 @@ import {
   type MedicalRecordTemplate,
   type MedicalRecordStatus,
   type TemplateQuestion,
-} from '@/features/doctor/medical-records-api';
-import { getDemoRole } from '@/features/navigation/feature-routes';
-import { canAccess } from '@/features/auth/permissions';
+} from "@/features/doctor/medical-records-api";
+import { getDemoRole } from "@/features/navigation/feature-routes";
+import { canAccess } from "@/features/auth/permissions";
 
 type QuestionDraft = {
   optionId?: number;
@@ -37,24 +37,28 @@ type QuestionDraft = {
   text: string;
 };
 
-const emptyDraft = (): QuestionDraft => ({ values: [], text: '' });
+const emptyDraft = (): QuestionDraft => ({ values: [], text: "" });
 
 function dateLabel(value: string) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
-    ? 'Ngày tạo không hợp lệ'
-    : parsed.toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
+    ? "Ngày tạo không hợp lệ"
+    : parsed.toLocaleString("vi-VN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
 }
 
 function statusLabel(status: MedicalRecordStatus) {
-  if (status === 'pending') return 'Chờ tiếp nhận';
-  if (status === 'in_progress') return 'Đang khám';
-  return 'Đã hoàn tất';
+  if (status === "pending") return "Chờ tiếp nhận";
+  if (status === "in_progress") return "Đang khám";
+  return "Đã hoàn tất";
 }
 
 function parseAnswerValue(value: unknown): string[] {
-  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
-  if (typeof value === 'string') return [value];
+  if (Array.isArray(value))
+    return value.filter((item): item is string => typeof item === "string");
+  if (typeof value === "string") return [value];
   return [];
 }
 
@@ -65,19 +69,24 @@ function answerDrafts(
   const result: Record<string, QuestionDraft> = {};
   for (const section of template.sections) {
     for (const question of section.questions) {
-      const answer = answers.find((item) => item.question_id === question.question_id);
+      const answer = answers.find(
+        (item) => item.question_id === question.question_id,
+      );
       if (!answer) continue;
       result[question.question_id] = {
         optionId: answer.question_option_id ?? undefined,
         values: parseAnswerValue(answer.answer_value),
-        text: answer.answer_text ?? '',
+        text: answer.answer_text ?? "",
       };
     }
   }
   return result;
 }
 
-function selectedValue(question: TemplateQuestion, draft?: QuestionDraft): string[] {
+function selectedValue(
+  question: TemplateQuestion,
+  draft?: QuestionDraft,
+): string[] {
   if (!draft) return [];
   const option = question.options?.find((item) => item.id === draft.optionId);
   return [...draft.values, ...(option ? [option.option_value] : [])];
@@ -90,12 +99,18 @@ function isQuestionVisible(
 ): boolean {
   if (!question.parent_question_id || !question.show_if_answer) return true;
   try {
-    const conditions = JSON.parse(question.show_if_answer) as Record<string, string[]>;
+    const conditions = JSON.parse(question.show_if_answer) as Record<
+      string,
+      string[]
+    >;
     const allowed = conditions[question.parent_question_id];
     if (!Array.isArray(allowed)) return true;
     const parent = questionsById.get(question.parent_question_id);
     if (!parent) return true;
-    const parentValues = selectedValue(parent, drafts[question.parent_question_id]);
+    const parentValues = selectedValue(
+      parent,
+      drafts[question.parent_question_id],
+    );
     return parentValues.some((value) => allowed.includes(value));
   } catch {
     // An invalid display condition must not silently hide clinical questions.
@@ -112,13 +127,19 @@ export default function MedicalRecordDetailScreen() {
   const [answers, setAnswers] = useState<MedicalRecordAnswer[]>([]);
   const [template, setTemplate] = useState<MedicalRecordTemplate | null>(null);
   const [drafts, setDrafts] = useState<Record<string, QuestionDraft>>({});
-  const [instructions, setInstructions] = useState('');
+  const [expandedSectionId, setExpandedSectionId] = useState<number | null>(
+    null,
+  );
+  const [sectionMapExpanded, setSectionMapExpanded] = useState(true);
+  const [instructions, setInstructions] = useState("");
   const [loading, setLoading] = useState(true);
   const [answersLoading, setAnswersLoading] = useState(true);
   const [savingAnswers, setSavingAnswers] = useState(false);
   const [savingAction, setSavingAction] = useState(false);
   const [imageRefreshToken, setImageRefreshToken] = useState(0);
-  const [confirming, setConfirming] = useState<'accept' | 'complete' | 'delete' | null>(null);
+  const [confirming, setConfirming] = useState<
+    "accept" | "complete" | "delete" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [answersError, setAnswersError] = useState<string | null>(null);
@@ -126,110 +147,184 @@ export default function MedicalRecordDetailScreen() {
   const [templateError, setTemplateError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const load = useCallback(async (active: () => boolean) => {
-    if (!session || !Number.isSafeInteger(id) || id < 1) {
-      if (active()) { setError('Mã bệnh án không hợp lệ.'); setLoading(false); }
-      return;
-    }
-    if (!canAccess(session, 'GET', `/medical_records/${id}`)) { if (active()) { setRecord(null); setError('Bạn chưa được cấp quyền xem bệnh án.'); setLoading(false); } return; }
-    setLoading(true);
-    setAnswersLoading(true);
-    setError(null);
-    setSummaryError(null);
-    setAnswersError(null);
-    setAnswersReadError(null);
-    setTemplateError(null);
-    setSuccess(null);
-    setRecord(null);
-    setSummary(null);
-    setAnswers([]);
-    setTemplate(null);
-    setDrafts({});
-
-    const [detailResult, summaryResult] = await Promise.allSettled([
-      medicalRecordsApi.get(session, id),
-      canAccess(session,'GET',`/medical_records/${id}/summary`) ? medicalRecordsApi.summary(session, id) : Promise.resolve(null),
-    ]);
-    if (!active()) return;
-    if (detailResult.status === 'rejected') {
-      setError(detailResult.reason instanceof Error ? detailResult.reason.message : 'Không tải được bệnh án.');
-      setLoading(false);
-      setAnswersLoading(false);
-      return;
-    }
-    const currentRecord = detailResult.value;
-    setRecord(currentRecord);
-    setInstructions(currentRecord.instructions ?? '');
-    if (summaryResult.status === 'fulfilled') {
-      setSummary(summaryResult.value);
-    } else {
-      setSummary(null);
-      setSummaryError(summaryResult.reason instanceof Error ? summaryResult.reason.message : 'Không tải được tóm tắt bệnh án.');
-    }
-    setLoading(false);
-
-    const [answerResult, templateResult] = await Promise.allSettled([
-      canAccess(session,'GET',`/medical_records/${id}/answers`) ? medicalRecordsApi.answers(session, id) : Promise.resolve([]),
-      canAccess(session,'GET',`/templates/${currentRecord.template_id}`) ? medicalRecordsApi.template(session, currentRecord.template_id) : Promise.resolve(null),
-    ]);
-    if (!active()) return;
-    let currentAnswers: MedicalRecordAnswer[] = [];
-    if (answerResult.status === 'fulfilled') {
-      currentAnswers = answerResult.value;
-      setAnswers(currentAnswers);
+  const load = useCallback(
+    async (active: () => boolean) => {
+      if (!session || !Number.isSafeInteger(id) || id < 1) {
+        if (active()) {
+          setError("Mã bệnh án không hợp lệ.");
+          setLoading(false);
+        }
+        return;
+      }
+      if (!canAccess(session, "GET", `/medical_records/${id}`)) {
+        if (active()) {
+          setRecord(null);
+          setError("Bạn chưa được cấp quyền xem bệnh án.");
+          setLoading(false);
+        }
+        return;
+      }
+      setLoading(true);
+      setAnswersLoading(true);
+      setError(null);
+      setSummaryError(null);
+      setAnswersError(null);
       setAnswersReadError(null);
-    } else {
-      setAnswers([]);
-      setAnswersReadError(answerResult.reason instanceof Error ? answerResult.reason.message : 'Không tải được câu trả lời.');
-    }
-    if (templateResult.status === 'fulfilled' && templateResult.value) {
-      setTemplate(templateResult.value);
-      setDrafts(answerDrafts(templateResult.value, currentAnswers));
       setTemplateError(null);
-    } else {
+      setSuccess(null);
+      setRecord(null);
+      setSummary(null);
+      setAnswers([]);
       setTemplate(null);
-      setTemplateError(templateResult.status === 'rejected' && templateResult.reason instanceof Error ? templateResult.reason.message : 'Bạn chưa được cấp quyền xem mẫu phiếu.');
-    }
-    setAnswersLoading(false);
-  }, [session, id]);
+      setDrafts({});
+      setExpandedSectionId(null);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    void load(() => active);
-    return () => { active = false; };
-  }, [load]));
+      const [detailResult, summaryResult] = await Promise.allSettled([
+        medicalRecordsApi.get(session, id),
+        canAccess(session, "GET", `/medical_records/${id}/summary`)
+          ? medicalRecordsApi.summary(session, id)
+          : Promise.resolve(null),
+      ]);
+      if (!active()) return;
+      if (detailResult.status === "rejected") {
+        setError(
+          detailResult.reason instanceof Error
+            ? detailResult.reason.message
+            : "Không tải được bệnh án.",
+        );
+        setLoading(false);
+        setAnswersLoading(false);
+        return;
+      }
+      const currentRecord = detailResult.value;
+      setRecord(currentRecord);
+      setInstructions(currentRecord.instructions ?? "");
+      if (summaryResult.status === "fulfilled") {
+        setSummary(summaryResult.value);
+      } else {
+        setSummary(null);
+        setSummaryError(
+          summaryResult.reason instanceof Error
+            ? summaryResult.reason.message
+            : "Không tải được tóm tắt bệnh án.",
+        );
+      }
+      setLoading(false);
+
+      const [answerResult, templateResult] = await Promise.allSettled([
+        canAccess(session, "GET", `/medical_records/${id}/answers`)
+          ? medicalRecordsApi.answers(session, id)
+          : Promise.resolve([]),
+        canAccess(session, "GET", `/templates/${currentRecord.template_id}`)
+          ? medicalRecordsApi.template(session, currentRecord.template_id)
+          : Promise.resolve(null),
+      ]);
+      if (!active()) return;
+      let currentAnswers: MedicalRecordAnswer[] = [];
+      if (answerResult.status === "fulfilled") {
+        currentAnswers = answerResult.value;
+        setAnswers(currentAnswers);
+        setAnswersReadError(null);
+      } else {
+        setAnswers([]);
+        setAnswersReadError(
+          answerResult.reason instanceof Error
+            ? answerResult.reason.message
+            : "Không tải được câu trả lời.",
+        );
+      }
+      if (templateResult.status === "fulfilled" && templateResult.value) {
+        setTemplate(templateResult.value);
+        setDrafts(answerDrafts(templateResult.value, currentAnswers));
+        setTemplateError(null);
+      } else {
+        setTemplate(null);
+        setTemplateError(
+          templateResult.status === "rejected" &&
+            templateResult.reason instanceof Error
+            ? templateResult.reason.message
+            : "Bạn chưa được cấp quyền xem mẫu phiếu.",
+        );
+      }
+      setAnswersLoading(false);
+    },
+    [session, id],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void load(() => active);
+      return () => {
+        active = false;
+      };
+    }, [load]),
+  );
 
   const role = session ? getDemoRole(session.user) : null;
-  const canAccept = canAccess(session,'POST',`/medical_records/${id}/accept`) && role === 'doctor' && record?.status === 'pending' && record.assigned_doctor_id === null;
-  const isAssignedDoctor = role === 'doctor' && record?.assigned_doctor_id === session?.user.user_id;
-  const isPatientOwner = role === 'patient' && record?.patient_id === session?.user.user_id;
-  const canComplete = canAccess(session,'PUT',`/medical_records/${id}`) && !!isAssignedDoctor && record?.status === 'in_progress';
-  const canDelete = role === 'admin' && canAccess(session,'DELETE',`/medical_records/${id}`);
-  const canReadClinical = role === 'admin' || !!isAssignedDoctor || !!isPatientOwner;
-  const canViewImages = canReadClinical && canAccess(session,'GET','/image-attachments/user/:user_id');
-  const canEditImages = canAccess(session,'POST','/image-attachments/upload-multiple') && record?.status !== 'completed' && (!!isAssignedDoctor || !!isPatientOwner);
-  const canEditAnswers = canAccess(session,'PUT',`/medical_records/${id}/answers`) && record?.status !== 'completed'
-    && !answersLoading
-    && !answersReadError
-    && (!!isAssignedDoctor || !!isPatientOwner);
+  const canAccept =
+    canAccess(session, "POST", `/medical_records/${id}/accept`) &&
+    role === "doctor" &&
+    record?.status === "pending" &&
+    record.assigned_doctor_id === null;
+  const isAssignedDoctor =
+    role === "doctor" && record?.assigned_doctor_id === session?.user.user_id;
+  const isPatientOwner =
+    role === "patient" && record?.patient_id === session?.user.user_id;
+  const canComplete =
+    canAccess(session, "PUT", `/medical_records/${id}`) &&
+    !!isAssignedDoctor &&
+    record?.status === "in_progress";
+  const canDelete =
+    role === "admin" && canAccess(session, "DELETE", `/medical_records/${id}`);
+  const canReadClinical =
+    role === "admin" || !!isAssignedDoctor || !!isPatientOwner;
+  const canViewImages =
+    canReadClinical &&
+    canAccess(session, "GET", "/image-attachments/user/:user_id");
+  const canEditImages =
+    canAccess(session, "POST", "/image-attachments/upload-multiple") &&
+    record?.status !== "completed" &&
+    (!!isAssignedDoctor || !!isPatientOwner);
+  const canEditAnswers =
+    canAccess(session, "PUT", `/medical_records/${id}/answers`) &&
+    record?.status !== "completed" &&
+    !answersLoading &&
+    !answersReadError &&
+    (!!isAssignedDoctor || !!isPatientOwner);
 
   async function toggleFollowup() {
     if (!session || !record || !isAssignedDoctor || savingAction) return;
     setSavingAction(true);
     setError(null);
     try {
-      const updated = await medicalRecordsApi.setFollowup(session, record.medical_record_id, record.followup_active === false);
+      const updated = await medicalRecordsApi.setFollowup(
+        session,
+        record.medical_record_id,
+        record.followup_active === false,
+      );
       setRecord(updated);
-      setSuccess(updated.followup_active ? 'Đã mở lại theo dõi tại nhà.' : 'Đã dừng ghi nhật ký tại nhà. Dữ liệu cũ vẫn xem được.');
+      setSuccess(
+        updated.followup_active
+          ? "Đã mở lại theo dõi tại nhà."
+          : "Đã dừng ghi nhật ký tại nhà. Dữ liệu cũ vẫn xem được.",
+      );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Không cập nhật được theo dõi.');
-    } finally { setSavingAction(false); }
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Không cập nhật được theo dõi.",
+      );
+    } finally {
+      setSavingAction(false);
+    }
   }
 
   const questionsById = useMemo(() => {
     const map = new Map<string, TemplateQuestion>();
     for (const section of template?.sections ?? []) {
-      for (const question of section.questions) map.set(question.question_id, question);
+      for (const question of section.questions)
+        map.set(question.question_id, question);
     }
     return map;
   }, [template]);
@@ -243,9 +338,11 @@ export default function MedicalRecordDetailScreen() {
     setAnswersError(null);
   }
 
-  function canFillSection(filledBy: 'patient' | 'doctor' | 'patdoc') {
-    if (role === 'patient') return filledBy === 'patient' || filledBy === 'patdoc';
-    if (role === 'doctor') return filledBy === 'doctor' || filledBy === 'patdoc';
+  function canFillSection(filledBy: "patient" | "doctor" | "patdoc") {
+    if (role === "patient")
+      return filledBy === "patient" || filledBy === "patdoc";
+    if (role === "doctor")
+      return filledBy === "doctor" || filledBy === "patdoc";
     return false;
   }
 
@@ -257,20 +354,37 @@ export default function MedicalRecordDetailScreen() {
       for (const question of section.questions) {
         if (!isQuestionVisible(question, questionsById, drafts)) continue;
         const draft = drafts[question.question_id] ?? emptyDraft();
-        const existing = answers.some(answer => answer.question_id === question.question_id);
-        if (question.type_question === 'image') {
-          if (!existing) payload.push({ question_id: question.question_id, answer_value: [] });
+        const existing = answers.some(
+          (answer) => answer.question_id === question.question_id,
+        );
+        if (question.type_question === "image") {
+          if (!existing)
+            payload.push({
+              question_id: question.question_id,
+              answer_value: [],
+            });
           continue;
         }
-        if (question.type_question === 'checkbox') {
-          if (draft.values.length) payload.push({ question_id: question.question_id, answer_value: draft.values });
-          else if (existing) payload.push({ question_id: question.question_id, clear: true });
-        } else if (['radio', 'select'].includes(question.type_question)) {
+        if (question.type_question === "checkbox") {
+          if (draft.values.length)
+            payload.push({
+              question_id: question.question_id,
+              answer_value: draft.values,
+            });
+          else if (existing)
+            payload.push({ question_id: question.question_id, clear: true });
+        } else if (["radio", "select"].includes(question.type_question)) {
           if (draft.optionId !== undefined) {
-            payload.push({ question_id: question.question_id, question_option_id: draft.optionId });
+            payload.push({
+              question_id: question.question_id,
+              question_option_id: draft.optionId,
+            });
           }
         } else if (draft.text.trim()) {
-          payload.push({ question_id: question.question_id, answer_text: draft.text.trim() });
+          payload.push({
+            question_id: question.question_id,
+            answer_text: draft.text.trim(),
+          });
         } else if (existing) {
           payload.push({ question_id: question.question_id, clear: true });
         }
@@ -280,45 +394,69 @@ export default function MedicalRecordDetailScreen() {
   }
 
   async function saveAnswers() {
-    if (!session || !record || !canEditAnswers || savingAnswers || !template) return;
+    if (!session || !record || !canEditAnswers || savingAnswers || !template)
+      return;
     const requiredMissing = template.sections
       .filter((section) => canFillSection(section.filled_by))
       .flatMap((section) => section.questions)
-      .find((question) => question.is_required === 1
-        && isQuestionVisible(question, questionsById, drafts)
-        && !answerPayload().some((answer) => answer.question_id === question.question_id && !answer.clear)
-        && !(question.type_question === 'image'
-          && answers.some((answer) => answer.question_id === question.question_id)));
+      .find(
+        (question) =>
+          question.is_required === 1 &&
+          isQuestionVisible(question, questionsById, drafts) &&
+          !answerPayload().some(
+            (answer) =>
+              answer.question_id === question.question_id && !answer.clear,
+          ) &&
+          !(
+            question.type_question === "image" &&
+            answers.some(
+              (answer) => answer.question_id === question.question_id,
+            )
+          ),
+      );
     if (requiredMissing) {
-      setAnswersError(requiredMissing.type_question === 'image'
-        ? `Chưa thể lưu câu hỏi ảnh "${requiredMissing.question_text}": hợp đồng API chỉ gắn ảnh vào answer_id đã tồn tại và chưa quy định cách tạo câu trả lời ảnh. Hãy lưu câu trả lời trước nếu đã có trường trả lời hợp lệ; nếu không, cần làm rõ API.`
-        : `Vui lòng trả lời: ${requiredMissing.question_text}`);
+      setAnswersError(
+        requiredMissing.type_question === "image"
+          ? `Chưa thể lưu câu hỏi ảnh "${requiredMissing.question_text}": hợp đồng API chỉ gắn ảnh vào answer_id đã tồn tại và chưa quy định cách tạo câu trả lời ảnh. Hãy lưu câu trả lời trước nếu đã có trường trả lời hợp lệ; nếu không, cần làm rõ API.`
+          : `Vui lòng trả lời: ${requiredMissing.question_text}`,
+      );
       return;
     }
     const payload = answerPayload();
     if (!payload.length) {
-      setAnswersError('Chưa có câu trả lời để lưu.');
+      setAnswersError("Chưa có câu trả lời để lưu.");
       return;
     }
     setSavingAnswers(true);
     setAnswersError(null);
     setSuccess(null);
     try {
-      const result = await medicalRecordsApi.saveAnswers(session, record.medical_record_id, payload);
+      const result = await medicalRecordsApi.saveAnswers(
+        session,
+        record.medical_record_id,
+        payload,
+      );
       setSuccess(`Đã lưu ${result.count} câu trả lời từ máy chủ.`);
       try {
-        const updated = await medicalRecordsApi.answers(session, record.medical_record_id);
+        const updated = await medicalRecordsApi.answers(
+          session,
+          record.medical_record_id,
+        );
         setAnswers(updated);
         setDrafts(answerDrafts(template, updated));
       } catch (caught) {
         setAnswersReadError(
           `Máy chủ đã xác nhận lưu ${result.count} câu trả lời, nhưng không tải lại được dữ liệu: ${
-            caught instanceof Error ? caught.message : 'Lỗi đọc dữ liệu.'
+            caught instanceof Error ? caught.message : "Lỗi đọc dữ liệu."
           }`,
         );
       }
     } catch (caught) {
-      setAnswersError(caught instanceof Error ? caught.message : 'Không lưu được câu trả lời.');
+      setAnswersError(
+        caught instanceof Error
+          ? caught.message
+          : "Không lưu được câu trả lời.",
+      );
     } finally {
       setSavingAnswers(false);
     }
@@ -331,15 +469,19 @@ export default function MedicalRecordDetailScreen() {
     setError(null);
     setSuccess(null);
     try {
-      if (action === 'accept') {
+      if (action === "accept") {
         await medicalRecordsApi.accept(session, record.medical_record_id);
         setConfirming(null);
-        setSuccess('Máy chủ đã tiếp nhận bệnh án.');
+        setSuccess("Máy chủ đã tiếp nhận bệnh án.");
         await load(() => true);
-      } else if (action === 'complete') {
-        await medicalRecordsApi.complete(session, record.medical_record_id, instructions);
+      } else if (action === "complete") {
+        await medicalRecordsApi.complete(
+          session,
+          record.medical_record_id,
+          instructions,
+        );
         setConfirming(null);
-        setSuccess('Máy chủ đã hoàn tất bệnh án.');
+        setSuccess("Máy chủ đã hoàn tất bệnh án.");
         await load(() => true);
       } else {
         await medicalRecordsApi.delete(session, record.medical_record_id);
@@ -347,7 +489,11 @@ export default function MedicalRecordDetailScreen() {
         router.back();
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Không thể cập nhật bệnh án.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Không thể cập nhật bệnh án.",
+      );
     } finally {
       setSavingAction(false);
     }
@@ -356,77 +502,137 @@ export default function MedicalRecordDetailScreen() {
   function renderQuestion(question: TemplateQuestion) {
     const draft = drafts[question.question_id] ?? emptyDraft();
     if (!isQuestionVisible(question, questionsById, drafts)) return null;
-    const editable = !!canEditAnswers && !!record && canFillSection(
-      template?.sections.find((section) => section.questions.some((item) => item.question_id === question.question_id))?.filled_by ?? 'patdoc',
+    const editable =
+      !!canEditAnswers &&
+      !!record &&
+      canFillSection(
+        template?.sections.find((section) =>
+          section.questions.some(
+            (item) => item.question_id === question.question_id,
+          ),
+        )?.filled_by ?? "patdoc",
+      );
+    const isChoice = ["radio", "select"].includes(question.type_question);
+    const isCheckbox = question.type_question === "checkbox";
+    const isText = ["text", "textarea", "number", "date"].includes(
+      question.type_question,
     );
-    const isChoice = ['radio', 'select'].includes(question.type_question);
-    const isCheckbox = question.type_question === 'checkbox';
-    const isText = ['text', 'textarea', 'number', 'date'].includes(question.type_question);
-    const isImage = question.type_question === 'image';
-    const previousAnswer = answers.find((answer) => answer.question_id === question.question_id);
-    const selectedOption = question.options?.find((option) => option.id === draft.optionId);
-    const displayValue = selectedOption?.option_text
-      ?? (draft.values.length ? draft.values.join(', ') : draft.text)
-      ?? (previousAnswer?.answer_text ?? '');
+    const isImage = question.type_question === "image";
+    const previousAnswer = answers.find(
+      (answer) => answer.question_id === question.question_id,
+    );
+    const selectedOption = question.options?.find(
+      (option) => option.id === draft.optionId,
+    );
+    const displayValue =
+      selectedOption?.option_text ??
+      (draft.values.length ? draft.values.join(", ") : draft.text) ??
+      previousAnswer?.answer_text ??
+      "";
 
     return (
       <View key={question.question_id} style={styles.question}>
         <Text style={styles.questionTitle}>
-          {question.question_text}{question.is_required === 1 ? ' *' : ''}
+          {question.question_text}
+          {question.is_required === 1 ? " *" : ""}
         </Text>
-        {question.help_text ? <Text style={styles.help}>{question.help_text}</Text> : null}
-        {editable && (isChoice || isCheckbox) ? question.options?.map((option) => {
-          const selected = isCheckbox
-            ? draft.values.includes(option.option_value)
-            : draft.optionId === option.id;
-          return (
-            <Pressable
-              accessibilityRole={isCheckbox ? 'checkbox' : 'radio'}
-              accessibilityState={{ checked: selected, selected }}
-              key={option.id}
-              onPress={() => {
-                if (isCheckbox) {
-                  updateDraft(question.question_id, {
-                    values: selected
-                      ? draft.values.filter((value) => value !== option.option_value)
-                      : [...draft.values, option.option_value],
-                  });
-                } else {
-                  updateDraft(question.question_id, { optionId: option.id, values: [], text: '' });
-                }
-              }}
-              style={[styles.answerOption, selected && styles.answerOptionSelected]}>
-              <Text style={[styles.answerOptionText, selected && styles.answerOptionTextSelected]}>
-                {selected ? '● ' : '○ '}{option.option_text}
-              </Text>
-            </Pressable>
-          );
-        }) : null}
+        {question.help_text ? (
+          <Text style={styles.help}>{question.help_text}</Text>
+        ) : null}
+        {editable && (isChoice || isCheckbox)
+          ? question.options?.map((option) => {
+              const selected = isCheckbox
+                ? draft.values.includes(option.option_value)
+                : draft.optionId === option.id;
+              return (
+                <Pressable
+                  accessibilityRole={isCheckbox ? "checkbox" : "radio"}
+                  accessibilityState={{ checked: selected, selected }}
+                  key={option.id}
+                  onPress={() => {
+                    if (isCheckbox) {
+                      updateDraft(question.question_id, {
+                        values: selected
+                          ? draft.values.filter(
+                              (value) => value !== option.option_value,
+                            )
+                          : [...draft.values, option.option_value],
+                      });
+                    } else {
+                      updateDraft(question.question_id, {
+                        optionId: option.id,
+                        values: [],
+                        text: "",
+                      });
+                    }
+                  }}
+                  style={[
+                    styles.answerOption,
+                    selected && styles.answerOptionSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.answerOptionText,
+                      selected && styles.answerOptionTextSelected,
+                    ]}
+                  >
+                    {selected ? "● " : "○ "}
+                    {option.option_text}
+                  </Text>
+                </Pressable>
+              );
+            })
+          : null}
         {editable && isText ? (
           <TextInput
             accessibilityLabel={question.question_text}
-            keyboardType={question.type_question === 'number' ? 'decimal-pad' : 'default'}
-            multiline={question.type_question === 'textarea'}
-            onChangeText={(text) => updateDraft(question.question_id, { text, optionId: undefined, values: [] })}
-            placeholder={question.placeholder ?? 'Nhập câu trả lời'}
-            style={[styles.answerInput, question.type_question === 'textarea' && styles.multiline]}
+            keyboardType={
+              question.type_question === "number" ? "decimal-pad" : "default"
+            }
+            multiline={question.type_question === "textarea"}
+            onChangeText={(text) =>
+              updateDraft(question.question_id, {
+                text,
+                optionId: undefined,
+                values: [],
+              })
+            }
+            placeholder={question.placeholder ?? "Nhập câu trả lời"}
+            style={[
+              styles.answerInput,
+              question.type_question === "textarea" && styles.multiline,
+            ]}
             value={draft.text}
           />
         ) : null}
         {editable && !isChoice && !isCheckbox && !isText && !isImage ? (
-          <Text style={styles.help}>Loại câu hỏi này cần luồng nhập riêng; chưa gửi dữ liệu không hợp lệ.</Text>
+          <Text style={styles.help}>
+            Loại câu hỏi này cần luồng nhập riêng; chưa gửi dữ liệu không hợp
+            lệ.
+          </Text>
         ) : null}
         {!editable ? (
           <Text style={styles.answerReadOnly}>
-            {displayValue || (previousAnswer?.answer_value ? JSON.stringify(previousAnswer.answer_value) : 'Chưa có câu trả lời được máy chủ trả về.')}
+            {displayValue ||
+              (previousAnswer?.answer_value
+                ? JSON.stringify(previousAnswer.answer_value)
+                : "Chưa có câu trả lời được máy chủ trả về.")}
           </Text>
         ) : null}
-        {record && (isImage || question.allow_image === 1 || selectedOption?.trigger_image_upload === 1) ? (
+        {record &&
+        (isImage ||
+          question.allow_image === 1 ||
+          selectedOption?.trigger_image_upload === 1) ? (
           <QuestionImageWorkflow
             answer={previousAnswer}
             canEdit={editable}
             onChanged={() => setImageRefreshToken((value) => value + 1)}
-            optionValue={selectedOption?.trigger_image_upload === 1 ? selectedOption.option_value : undefined}
+            optionValue={
+              selectedOption?.trigger_image_upload === 1
+                ? selectedOption.option_value
+                : undefined
+            }
             question={question}
             recordId={record.medical_record_id}
             refreshToken={imageRefreshToken}
@@ -437,49 +643,139 @@ export default function MedicalRecordDetailScreen() {
     );
   }
 
+  const patientSections = template?.sections ?? [];
+  const firstPatientSectionId =
+    patientSections.find((section) => section.filled_by !== "doctor")
+      ?.section_id ?? patientSections[0]?.section_id;
+  const activePatientSectionIndex = Math.max(
+    0,
+    patientSections.findIndex(
+      (section) =>
+        section.section_id === (expandedSectionId ?? firstPatientSectionId),
+    ),
+  );
+  const activePatientSection = patientSections[activePatientSectionIndex];
+
   if (!session) return <SafeAreaView style={styles.safeArea} />;
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay về trang chính" onPress={() => router.replace('/home')} style={styles.homeLink}>
+    <SafeAreaView
+      style={[styles.safeArea, role === "patient" && styles.patientSafeArea]}
+      edges={["bottom"]}
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay về trang chính"
+          onPress={() => router.replace("/home")}
+          style={styles.homeLink}
+        >
           <Text style={styles.homeLinkText}>← Trang chính</Text>
         </Pressable>
-        <Text style={styles.eyebrow}>BỆNH ÁN / CHI TIẾT</Text>
-        <Text style={styles.title}>Bệnh án #{rawId}</Text>
-        {loading ? <ActivityIndicator color={appColors.primary} style={styles.loading} /> : null}
+        <View style={role === "patient" && styles.patientHeader}>
+          <Text
+            style={[
+              styles.eyebrow,
+              role === "patient" && styles.patientHeaderEyebrow,
+            ]}
+          >
+            BỆNH ÁN / CHI TIẾT
+          </Text>
+          <Text
+            style={[
+              styles.title,
+              role === "patient" && styles.patientHeaderTitle,
+            ]}
+          >
+            Bệnh án #{rawId}
+          </Text>
+          {role === "patient" ? (
+            <Text style={styles.patientHeaderText}>
+              Xem thông tin và điền tiếp từng mục trong hồ sơ của bạn.
+            </Text>
+          ) : null}
+        </View>
+        {loading ? (
+          <ActivityIndicator color={appColors.primary} style={styles.loading} />
+        ) : null}
         {error ? (
           <View accessibilityLiveRegion="polite" style={styles.message}>
             <Text style={styles.error}>{error}</Text>
-            <Pressable accessibilityRole="button" onPress={() => void load(() => true)}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void load(() => true)}
+            >
               <Text style={styles.retry}>Tải lại</Text>
             </Pressable>
           </View>
         ) : null}
-        {success ? <Text accessibilityLiveRegion="polite" style={styles.success}>{success}</Text> : null}
+        {success ? (
+          <Text accessibilityLiveRegion="polite" style={styles.success}>
+            {success}
+          </Text>
+        ) : null}
 
         {!loading && record ? (
           <>
             <View style={styles.card}>
               <Text style={styles.label}>BỆNH NHÂN</Text>
-              <Text style={styles.value}>{summary?.patient_name || `Bệnh nhân #${record.patient_id}`}</Text>
-              {summaryError ? <Text style={styles.help}>Không tải được tóm tắt: {summaryError}</Text> : null}
-              <Text style={styles.secondary}>Mã bệnh nhân: {record.patient_id}</Text>
+              <Text style={styles.value}>
+                {summary?.patient_name || `Bệnh nhân #${record.patient_id}`}
+              </Text>
+              {summaryError ? (
+                <Text style={styles.help}>
+                  Không tải được tóm tắt: {summaryError}
+                </Text>
+              ) : null}
+              <Text style={styles.secondary}>
+                Mã bệnh nhân: {record.patient_id}
+              </Text>
               <View style={styles.divider} />
               <Text style={styles.label}>TRẠNG THÁI</Text>
               <Text style={styles.value}>{statusLabel(record.status)}</Text>
               <View style={styles.divider} />
               <Text style={styles.label}>MẪU PHIẾU</Text>
-              <Text style={styles.value}>{template?.name ?? record.template_id}</Text>
-              <Text style={styles.secondary}>Tạo lúc {dateLabel(record.created_at)}</Text>
-              <Text style={styles.secondary}>Theo dõi tại nhà: {record.followup_active === false ? 'Đã dừng' : 'Đang mở'}</Text>
-              {isAssignedDoctor && canAccess(session,'PUT',`/medical_records/${id}`) ? <ActionButton label={record.followup_active === false ? 'Mở lại theo dõi tại nhà' : 'Dừng theo dõi tại nhà'} onPress={() => void toggleFollowup()} disabled={savingAction} /> : null}
-              {record.completed_at ? <Text style={styles.secondary}>Hoàn tất lúc {dateLabel(record.completed_at)}</Text> : null}
-              {record.instructions ? <Text style={styles.secondary}>Lời dặn: {record.instructions}</Text> : null}
+              <Text style={styles.value}>
+                {template?.name ?? record.template_id}
+              </Text>
+              <Text style={styles.secondary}>
+                Tạo lúc {dateLabel(record.created_at)}
+              </Text>
+              <Text style={styles.secondary}>
+                Theo dõi tại nhà:{" "}
+                {record.followup_active === false ? "Đã dừng" : "Đang mở"}
+              </Text>
+              {isAssignedDoctor &&
+              canAccess(session, "PUT", `/medical_records/${id}`) ? (
+                <ActionButton
+                  label={
+                    record.followup_active === false
+                      ? "Mở lại theo dõi tại nhà"
+                      : "Dừng theo dõi tại nhà"
+                  }
+                  onPress={() => void toggleFollowup()}
+                  disabled={savingAction}
+                />
+              ) : null}
+              {record.completed_at ? (
+                <Text style={styles.secondary}>
+                  Hoàn tất lúc {dateLabel(record.completed_at)}
+                </Text>
+              ) : null}
+              {record.instructions ? (
+                <Text style={styles.secondary}>
+                  Lời dặn: {record.instructions}
+                </Text>
+              ) : null}
             </View>
 
             {canViewImages ? (
               <RecordImageLibrary
-                canDelete={role === 'admin' || role === 'doctor' || role === 'patient'}
+                canDelete={
+                  role === "admin" || role === "doctor" || role === "patient"
+                }
                 canUpload={!!canEditImages}
                 onChanged={() => setImageRefreshToken((value) => value + 1)}
                 patientId={record.patient_id}
@@ -491,42 +787,64 @@ export default function MedicalRecordDetailScreen() {
 
             {canReadClinical ? (
               <ClinicalRecordPanel
-                canWrite={!!isAssignedDoctor && record.status === 'in_progress'}
+                canWrite={!!isAssignedDoctor && record.status === "in_progress"}
                 recordId={record.medical_record_id}
                 session={session}
               />
             ) : null}
 
-            {isAssignedDoctor && canAccess(session, 'GET', `/uas7-scores/patient/${record.patient_id}`) && ['in_progress', 'completed'].includes(record.status) ? (
+            {isAssignedDoctor &&
+            canAccess(
+              session,
+              "GET",
+              `/uas7-scores/patient/${record.patient_id}`,
+            ) &&
+            ["in_progress", "completed"].includes(record.status) ? (
               <View style={styles.actionCard}>
                 <Text style={styles.actionTitle}>Theo dõi UAS7</Text>
                 <Text style={styles.secondary}>
-                  Chỉ mở dữ liệu bệnh nhân trong bệnh án đang được phân công; máy chủ sẽ xác nhận quyền truy cập.
+                  Chỉ mở dữ liệu bệnh nhân trong bệnh án đang được phân công;
+                  máy chủ sẽ xác nhận quyền truy cập.
                 </Text>
                 <ActionButton
                   label="Xem điểm UAS7"
-                  onPress={() => router.push({
-                    pathname: '/feature/[slug]',
-                    params: { slug: 'uas7', patientId: String(record.patient_id) },
-                  })}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/feature/[slug]",
+                      params: {
+                        slug: "uas7",
+                        patientId: String(record.patient_id),
+                      },
+                    })
+                  }
                 />
               </View>
             ) : null}
 
-            {(isPatientOwner || isAssignedDoctor || role === 'admin') && canAccess(session, 'GET', `/lesion-episodes/record/${record.medical_record_id}`) ? (
+            {(isPatientOwner || isAssignedDoctor || role === "admin") &&
+            canAccess(
+              session,
+              "GET",
+              `/lesion-episodes/record/${record.medical_record_id}`,
+            ) ? (
               <View style={styles.actionCard}>
                 <Text style={styles.actionTitle}>Theo dõi tổn thương</Text>
                 <Text style={styles.secondary}>
                   {isPatientOwner
-                    ? 'Xem các ghi nhận gắn với bệnh án này.'
-                    : 'Chỉ xem dữ liệu do máy chủ cho phép; không chỉnh sửa từ tài khoản nhân viên.'}
+                    ? "Xem các ghi nhận gắn với bệnh án này."
+                    : "Chỉ xem dữ liệu do máy chủ cho phép; không chỉnh sửa từ tài khoản nhân viên."}
                 </Text>
                 <ActionButton
                   label="Mở đợt tổn thương"
-                  onPress={() => router.push({
-                    pathname: '/feature/[slug]',
-                    params: { slug: 'lesion-tracking', medicalRecordId: String(record.medical_record_id) },
-                  })}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/feature/[slug]",
+                      params: {
+                        slug: "lesion-tracking",
+                        medicalRecordId: String(record.medical_record_id),
+                      },
+                    })
+                  }
                 />
               </View>
             ) : null}
@@ -534,21 +852,43 @@ export default function MedicalRecordDetailScreen() {
             {canAccept ? (
               <View style={styles.actionCard}>
                 <Text style={styles.actionTitle}>Tiếp nhận bệnh án</Text>
-                <Text style={styles.secondary}>Bệnh án sẽ được gán cho bác sĩ đang đăng nhập nếu máy chủ xác nhận.</Text>
-                {confirming === 'accept' ? (
+                <Text style={styles.secondary}>
+                  Bệnh án sẽ được gán cho bác sĩ đang đăng nhập nếu máy chủ xác
+                  nhận.
+                </Text>
+                {confirming === "accept" ? (
                   <>
-                    <Text style={styles.confirmText}>Xác nhận tiếp nhận bệnh án #{record.medical_record_id}?</Text>
-                    <ActionButton label={savingAction ? 'Đang xử lý...' : 'Xác nhận tiếp nhận'} disabled={savingAction} onPress={() => void runAction()} />
-                    <TextButton label="Hủy" onPress={() => setConfirming(null)} />
+                    <Text style={styles.confirmText}>
+                      Xác nhận tiếp nhận bệnh án #{record.medical_record_id}?
+                    </Text>
+                    <ActionButton
+                      label={
+                        savingAction ? "Đang xử lý..." : "Xác nhận tiếp nhận"
+                      }
+                      disabled={savingAction}
+                      onPress={() => void runAction()}
+                    />
+                    <TextButton
+                      label="Hủy"
+                      onPress={() => setConfirming(null)}
+                    />
                   </>
-                ) : <ActionButton label="Tiếp nhận" onPress={() => setConfirming('accept')} />}
+                ) : (
+                  <ActionButton
+                    label="Tiếp nhận"
+                    onPress={() => setConfirming("accept")}
+                  />
+                )}
               </View>
             ) : null}
 
             {canComplete ? (
               <View style={styles.actionCard}>
                 <Text style={styles.actionTitle}>Hoàn tất bệnh án</Text>
-                <Text style={styles.secondary}>Chỉ bác sĩ được phân công mới có thể hoàn tất bệnh án đang khám.</Text>
+                <Text style={styles.secondary}>
+                  Chỉ bác sĩ được phân công mới có thể hoàn tất bệnh án đang
+                  khám.
+                </Text>
                 <TextInput
                   accessibilityLabel="Lời dặn hoặc kết luận của bác sĩ"
                   multiline
@@ -557,72 +897,290 @@ export default function MedicalRecordDetailScreen() {
                   style={[styles.answerInput, styles.multiline]}
                   value={instructions}
                 />
-                {confirming === 'complete' ? (
+                {confirming === "complete" ? (
                   <>
-                    <Text style={styles.confirmText}>Xác nhận chuyển bệnh án sang trạng thái đã hoàn tất?</Text>
-                    <ActionButton label={savingAction ? 'Đang xử lý...' : 'Xác nhận hoàn tất'} disabled={savingAction} onPress={() => void runAction()} />
-                    <TextButton label="Hủy" onPress={() => setConfirming(null)} />
+                    <Text style={styles.confirmText}>
+                      Xác nhận chuyển bệnh án sang trạng thái đã hoàn tất?
+                    </Text>
+                    <ActionButton
+                      label={
+                        savingAction ? "Đang xử lý..." : "Xác nhận hoàn tất"
+                      }
+                      disabled={savingAction}
+                      onPress={() => void runAction()}
+                    />
+                    <TextButton
+                      label="Hủy"
+                      onPress={() => setConfirming(null)}
+                    />
                   </>
-                ) : <ActionButton label="Hoàn tất bệnh án" onPress={() => setConfirming('complete')} />}
+                ) : (
+                  <ActionButton
+                    label="Hoàn tất bệnh án"
+                    onPress={() => setConfirming("complete")}
+                  />
+                )}
               </View>
             ) : null}
 
             {canDelete ? (
               <View style={styles.actionCard}>
                 <Text style={styles.actionTitle}>Xóa bệnh án</Text>
-                <Text style={styles.secondary}>Thao tác này có thể xóa các dữ liệu liên quan theo quy tắc của máy chủ.</Text>
-                {confirming === 'delete' ? (
+                <Text style={styles.secondary}>
+                  Thao tác này có thể xóa các dữ liệu liên quan theo quy tắc của
+                  máy chủ.
+                </Text>
+                {confirming === "delete" ? (
                   <>
-                    <Text style={styles.confirmText}>Xác nhận xóa bệnh án #{record.medical_record_id}? Chỉ xóa khi máy chủ trả thành công.</Text>
-                    <ActionButton label={savingAction ? 'Đang xóa...' : 'Xác nhận xóa'} disabled={savingAction} destructive onPress={() => void runAction()} />
-                    <TextButton label="Hủy" onPress={() => setConfirming(null)} />
+                    <Text style={styles.confirmText}>
+                      Xác nhận xóa bệnh án #{record.medical_record_id}? Chỉ xóa
+                      khi máy chủ trả thành công.
+                    </Text>
+                    <ActionButton
+                      label={savingAction ? "Đang xóa..." : "Xác nhận xóa"}
+                      disabled={savingAction}
+                      destructive
+                      onPress={() => void runAction()}
+                    />
+                    <TextButton
+                      label="Hủy"
+                      onPress={() => setConfirming(null)}
+                    />
                   </>
-                ) : <ActionButton label="Xóa bệnh án" destructive onPress={() => setConfirming('delete')} />}
+                ) : (
+                  <ActionButton
+                    label="Xóa bệnh án"
+                    destructive
+                    onPress={() => setConfirming("delete")}
+                  />
+                )}
               </View>
             ) : null}
 
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Câu trả lời</Text>
-              <Text style={styles.secondary}>Dữ liệu hiển thị theo phản hồi của máy chủ và mẫu phiếu hiện hành.</Text>
+              <Text style={styles.secondary}>
+                {isPatientOwner
+                  ? "Chọn một mục trong sơ đồ bệnh án để xem và điền câu trả lời."
+                  : "Dữ liệu hiển thị theo mẫu phiếu hiện hành."}
+              </Text>
             </View>
-            {answersLoading ? <ActivityIndicator color={appColors.primary} style={styles.loading} /> : null}
-                  {answersReadError ? (
+            {answersLoading ? (
+              <ActivityIndicator
+                color={appColors.primary}
+                style={styles.loading}
+              />
+            ) : null}
+            {answersReadError ? (
               <View accessibilityLiveRegion="polite" style={styles.message}>
-                      <Text style={styles.error}>{answersReadError}</Text>
-                <Pressable accessibilityRole="button" onPress={() => void load(() => true)}>
-                        <Text style={styles.retry}>Tải lại câu trả lời</Text>
+                <Text style={styles.error}>{answersReadError}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void load(() => true)}
+                >
+                  <Text style={styles.retry}>Tải lại câu trả lời</Text>
                 </Pressable>
               </View>
             ) : null}
-                  {answersError ? <Text accessibilityLiveRegion="polite" style={styles.errorInline}>{answersError}</Text> : null}
+            {answersError ? (
+              <Text accessibilityLiveRegion="polite" style={styles.errorInline}>
+                {answersError}
+              </Text>
+            ) : null}
             {templateError ? (
               <View style={styles.message}>
-                <Text style={styles.error}>Không tải được mẫu phiếu/tóm tắt: {templateError}</Text>
-                <Text style={styles.secondary}>Câu trả lời chưa được diễn giải theo nhãn câu hỏi; không có dữ liệu giả được hiển thị.</Text>
+                <Text style={styles.error}>
+                  Không tải được mẫu phiếu/tóm tắt: {templateError}
+                </Text>
+                <Text style={styles.secondary}>
+                  Câu trả lời chưa được diễn giải theo nhãn câu hỏi; không có dữ
+                  liệu giả được hiển thị.
+                </Text>
               </View>
             ) : null}
-            {template ? template.sections.map((section) => (
-              <View key={section.section_id} style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>{section.title}</Text>
-                <Text style={styles.help}>
-                  {section.filled_by === 'patdoc' ? 'Bệnh nhân hoặc bác sĩ điền' : section.filled_by === 'patient' ? 'Bệnh nhân điền' : 'Bác sĩ điền'}
-                </Text>
-                {section.questions.map(renderQuestion)}
-              </View>
-            )) : null}
+            {isPatientOwner && activePatientSection ? (
+              <>
+                <View style={styles.sectionMap}>
+                  <Text style={styles.mapEyebrow}>SƠ ĐỒ BỆNH ÁN</Text>
+                  <View style={styles.mapTitleRow}>
+                    <Text style={styles.mapTitle}>
+                      {patientSections.length} mục trong mẫu phiếu
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: sectionMapExpanded }}
+                      onPress={() =>
+                        setSectionMapExpanded((current) => !current)
+                      }
+                      style={styles.mapToggle}
+                    >
+                      <Text style={styles.mapToggleText}>
+                        {sectionMapExpanded ? "Thu gọn" : "Xem sơ đồ"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.mapProgress}>
+                    Mục {activePatientSectionIndex + 1} /{" "}
+                    {patientSections.length}
+                  </Text>
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${((activePatientSectionIndex + 1) / patientSections.length) * 100}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  {sectionMapExpanded ? (
+                    patientSections.map((section, index) => {
+                      const selected =
+                        section.section_id === activePatientSection.section_id;
+                      return (
+                        <Pressable
+                          key={section.section_id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`Mục ${index + 1}, ${section.title}, ${section.questions.length} câu hỏi`}
+                          onPress={() => {
+                            setExpandedSectionId(section.section_id);
+                            setSectionMapExpanded(false);
+                          }}
+                          style={[
+                            styles.mapRow,
+                            selected && styles.mapRowSelected,
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.sectionNumber,
+                              selected && styles.sectionNumberActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.sectionNumberText,
+                                selected && styles.sectionNumberTextActive,
+                              ]}
+                            >
+                              {String(index + 1).padStart(2, "0")}
+                            </Text>
+                          </View>
+                          <View style={styles.sectionToggleCopy}>
+                            <Text
+                              style={[
+                                styles.mapRowTitle,
+                                selected && styles.mapRowTitleSelected,
+                              ]}
+                            >
+                              {section.title}
+                            </Text>
+                            <Text style={styles.mapRowMeta}>
+                              {section.questions.length} câu hỏi ·{" "}
+                              {section.filled_by === "doctor"
+                                ? "Bác sĩ điền"
+                                : "Bạn có thể điền"}
+                            </Text>
+                          </View>
+                          <Text style={styles.mapArrow}>›</Text>
+                        </Pressable>
+                      );
+                    })
+                  ) : (
+                    <Text style={styles.mapCollapsedTitle}>
+                      {activePatientSection.title}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.sectionCard}>
+                  <Text style={styles.mapEyebrow}>
+                    MỤC {String(activePatientSectionIndex + 1).padStart(2, "0")}
+                  </Text>
+                  <Text
+                    style={[styles.sectionTitle, styles.activeSectionTitle]}
+                  >
+                    {activePatientSection.title}
+                  </Text>
+                  <Text style={styles.help}>
+                    {activePatientSection.filled_by === "doctor"
+                      ? "Phần này do bác sĩ điền."
+                      : "Điền thông tin bạn biết trong mục này."}
+                  </Text>
+                  {activePatientSection.questions.map(renderQuestion)}
+                </View>
+                <View style={styles.sectionNavigation}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={activePatientSectionIndex === 0}
+                    onPress={() => {
+                      setExpandedSectionId(
+                        patientSections[activePatientSectionIndex - 1]
+                          .section_id,
+                      );
+                      setSectionMapExpanded(false);
+                    }}
+                    style={[
+                      styles.sectionNavButton,
+                      activePatientSectionIndex === 0 && styles.disabled,
+                    ]}
+                  >
+                    <Text style={styles.sectionNavText}>← Mục trước</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={
+                      activePatientSectionIndex === patientSections.length - 1
+                    }
+                    onPress={() => {
+                      setExpandedSectionId(
+                        patientSections[activePatientSectionIndex + 1]
+                          .section_id,
+                      );
+                      setSectionMapExpanded(false);
+                    }}
+                    style={[
+                      styles.sectionNavButton,
+                      activePatientSectionIndex ===
+                        patientSections.length - 1 && styles.disabled,
+                    ]}
+                  >
+                    <Text style={styles.sectionNavText}>Mục tiếp →</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : template ? (
+              template.sections.map((section) => (
+                <View key={section.section_id} style={styles.sectionCard}>
+                  <Text style={styles.sectionTitle}>{section.title}</Text>
+                  <Text style={styles.help}>
+                    {section.filled_by === "patdoc"
+                      ? "Bệnh nhân hoặc bác sĩ điền"
+                      : section.filled_by === "patient"
+                        ? "Bệnh nhân điền"
+                        : "Bác sĩ điền"}
+                  </Text>
+                  {section.questions.map(renderQuestion)}
+                </View>
+              ))
+            ) : null}
             {!answersLoading && !answersError && answers.length === 0 ? (
               <View style={styles.message}>
-                <Text style={styles.secondary}>Máy chủ trả về chưa có câu trả lời cho bệnh án này.</Text>
+                <Text style={styles.secondary}>
+                  Máy chủ trả về chưa có câu trả lời cho bệnh án này.
+                </Text>
               </View>
             ) : null}
             {canEditAnswers && template ? (
               <ActionButton
-                label={savingAnswers ? 'Đang lưu...' : 'Lưu câu trả lời'}
+                label={savingAnswers ? "Đang lưu..." : "Lưu câu trả lời"}
                 disabled={savingAnswers || answersLoading}
                 onPress={() => void saveAnswers()}
               />
-            ) : record.status === 'completed' ? (
-              <Text style={styles.help}>Bệnh án đã hoàn tất và chỉ xem được.</Text>
+            ) : record.status === "completed" ? (
+              <Text style={styles.help}>
+                Bệnh án đã hoàn tất và chỉ xem được.
+              </Text>
             ) : null}
           </>
         ) : null}
@@ -647,15 +1205,30 @@ function ActionButton({
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={[styles.primaryButton, destructive && styles.destructiveButton, disabled && styles.disabled]}>
+      style={[
+        styles.primaryButton,
+        destructive && styles.destructiveButton,
+        disabled && styles.disabled,
+      ]}
+    >
       <Text style={styles.primaryText}>{label}</Text>
     </Pressable>
   );
 }
 
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+function TextButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.cancelButton}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.cancelButton}
+    >
       <Text style={styles.cancelText}>{label}</Text>
     </Pressable>
   );
@@ -663,42 +1236,294 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  content: { flexGrow: 1, width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 30, paddingBottom: 42 },
-  homeLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginBottom: 10, paddingRight: 12 },
-  homeLinkText: { color: appColors.primary, fontSize: 14, fontWeight: '700' },
-  eyebrow: { color: appColors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  title: { marginTop: 12, color: appColors.ink, fontSize: 29, fontWeight: '800' },
+  patientSafeArea: { backgroundColor: "#F7F6F2" },
+  content: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 960,
+    alignSelf: "center",
+    paddingHorizontal: 22,
+    paddingTop: 30,
+    paddingBottom: 42,
+  },
+  patientHeader: { padding: 22, borderRadius: 22, backgroundColor: "#A62F3D" },
+  patientHeaderEyebrow: { color: "#8BE1D6" },
+  patientHeaderTitle: {
+    marginTop: 22,
+    color: "#FFFFFF",
+    fontSize: 27,
+    lineHeight: 35,
+  },
+  patientHeaderText: {
+    marginTop: 8,
+    color: "#CDDFDB",
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  homeLink: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+    marginBottom: 10,
+    paddingRight: 12,
+  },
+  homeLinkText: { color: appColors.primary, fontSize: 14, fontWeight: "700" },
+  eyebrow: {
+    color: appColors.primary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
+  title: {
+    marginTop: 12,
+    color: appColors.ink,
+    fontSize: 29,
+    fontWeight: "800",
+  },
   loading: { marginTop: 25, marginBottom: 15 },
-  card: { marginTop: 24, padding: 22, borderRadius: 20, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
-  label: { color: appColors.primary, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  value: { marginTop: 7, color: appColors.ink, fontSize: 18, fontWeight: '800' },
-  secondary: { marginTop: 7, color: appColors.muted, fontSize: 13, lineHeight: 20 },
+  card: {
+    marginTop: 24,
+    padding: 22,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
+  label: {
+    color: appColors.primary,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  value: {
+    marginTop: 7,
+    color: appColors.ink,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  secondary: {
+    marginTop: 7,
+    color: appColors.muted,
+    fontSize: 13,
+    lineHeight: 20,
+  },
   divider: { height: 1, backgroundColor: appColors.border, marginVertical: 18 },
-  actionCard: { marginTop: 16, padding: 20, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
-  actionTitle: { color: appColors.ink, fontSize: 18, fontWeight: '800' },
-  confirmText: { marginTop: 15, color: appColors.ink, fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  primaryButton: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 16, paddingHorizontal: 16, borderRadius: 14, backgroundColor: appColors.primary },
-  destructiveButton: { backgroundColor: '#B42336' },
-  primaryText: { color: appColors.surface, fontSize: 14, fontWeight: '800' },
-  cancelButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  cancelText: { color: appColors.primaryDark, fontSize: 14, fontWeight: '700' },
+  actionCard: {
+    marginTop: 16,
+    padding: 20,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
+  actionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "800" },
+  confirmText: {
+    marginTop: 15,
+    color: appColors.ink,
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 20,
+  },
+  primaryButton: {
+    minHeight: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 16,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: appColors.primary,
+  },
+  destructiveButton: { backgroundColor: "#B42336" },
+  primaryText: { color: appColors.surface, fontSize: 14, fontWeight: "800" },
+  cancelButton: {
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  cancelText: { color: appColors.primaryDark, fontSize: 14, fontWeight: "700" },
   sectionHeader: { marginTop: 30, marginBottom: 12 },
-  sectionTitle: { color: appColors.ink, fontSize: 18, fontWeight: '800' },
-  sectionCard: { marginTop: 12, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
+  sectionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "800" },
+  sectionMap: {
+    marginTop: 8,
+    padding: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
+  mapEyebrow: {
+    color: appColors.primary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.9,
+  },
+  mapTitleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  mapTitle: {
+    flex: 1,
+    marginTop: 6,
+    color: appColors.ink,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  mapToggle: { minHeight: 44, justifyContent: "center" },
+  mapToggleText: {
+    color: appColors.primaryDark,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  mapCollapsedTitle: { color: appColors.ink, fontSize: 14, fontWeight: "700" },
+  mapProgress: {
+    marginTop: 13,
+    color: appColors.primaryDark,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  progressTrack: {
+    height: 7,
+    marginTop: 8,
+    marginBottom: 13,
+    borderRadius: 7,
+    backgroundColor: appColors.primarySoft,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 7,
+    backgroundColor: appColors.primary,
+  },
+  mapRow: {
+    minHeight: 66,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    marginTop: 7,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: appColors.border,
+  },
+  mapRowSelected: {
+    borderColor: appColors.primary,
+    backgroundColor: appColors.primarySoft,
+  },
+  mapRowTitle: {
+    color: appColors.ink,
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 20,
+  },
+  mapRowTitleSelected: { color: appColors.primaryDark },
+  mapRowMeta: {
+    marginTop: 3,
+    color: appColors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  mapArrow: { color: appColors.primary, fontSize: 24, lineHeight: 27 },
+  activeSectionTitle: { marginTop: 8, fontSize: 21 },
+  sectionNavigation: { flexDirection: "row", gap: 10, marginTop: 14 },
+  sectionNavButton: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: appColors.primary,
+    backgroundColor: appColors.surface,
+  },
+  sectionNavText: {
+    color: appColors.primaryDark,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  sectionCard: {
+    marginTop: 12,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
+  sectionToggle: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  sectionNumber: {
+    width: 38,
+    height: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: appColors.primarySoft,
+  },
+  sectionNumberActive: { backgroundColor: appColors.primary },
+  sectionNumberText: {
+    color: appColors.primaryDark,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  sectionNumberTextActive: { color: appColors.surface },
+  sectionToggleCopy: { flex: 1, minWidth: 0 },
+  sectionChevron: { color: appColors.primary, fontSize: 22, lineHeight: 26 },
   question: { marginTop: 18, gap: 9 },
-  questionTitle: { color: appColors.ink, fontSize: 14, fontWeight: '700', lineHeight: 21 },
-  help: { marginTop: 6, color: appColors.muted, fontSize: 12, lineHeight: 18 },
-  answerOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: appColors.border, borderRadius: 11 },
-  answerOptionSelected: { borderColor: appColors.primary, backgroundColor: appColors.primarySoft },
-  answerOptionText: { color: appColors.ink, fontSize: 14 },
-  answerOptionTextSelected: { color: appColors.primaryDark, fontWeight: '700' },
-  answerInput: { minHeight: 48, borderWidth: 1, borderColor: appColors.border, borderRadius: 11, backgroundColor: appColors.surface, color: appColors.ink, paddingHorizontal: 13, paddingVertical: 11, fontSize: 15 },
-  multiline: { minHeight: 94, textAlignVertical: 'top' },
+  questionTitle: {
+    color: appColors.ink,
+    fontSize: 16,
+    fontWeight: "700",
+    lineHeight: 24,
+  },
+  help: { marginTop: 6, color: appColors.muted, fontSize: 14, lineHeight: 21 },
+  answerOption: {
+    minHeight: 52,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    borderRadius: 12,
+  },
+  answerOptionSelected: {
+    borderColor: appColors.primary,
+    backgroundColor: appColors.primarySoft,
+  },
+  answerOptionText: { color: appColors.ink, fontSize: 15, lineHeight: 22 },
+  answerOptionTextSelected: { color: appColors.primaryDark, fontWeight: "700" },
+  answerInput: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    borderRadius: 12,
+    backgroundColor: appColors.surface,
+    color: appColors.ink,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+  },
+  multiline: { minHeight: 94, textAlignVertical: "top" },
   answerReadOnly: { color: appColors.ink, fontSize: 14, lineHeight: 21 },
-  message: { marginTop: 16, padding: 18, borderRadius: 16, backgroundColor: appColors.surface },
-  error: { color: '#A62F3D', fontSize: 14, lineHeight: 20 },
-  errorInline: { marginTop: 12, color: '#A62F3D', fontSize: 14, lineHeight: 20 },
-  retry: { marginTop: 11, color: appColors.primary, fontSize: 14, fontWeight: '800' },
-  success: { marginTop: 16, color: '#117447', fontSize: 14, fontWeight: '700' },
+  message: {
+    marginTop: 16,
+    padding: 18,
+    borderRadius: 16,
+    backgroundColor: appColors.surface,
+  },
+  error: { color: "#A62F3D", fontSize: 14, lineHeight: 20 },
+  errorInline: {
+    marginTop: 12,
+    color: "#A62F3D",
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  retry: {
+    marginTop: 11,
+    color: appColors.primary,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  success: { marginTop: 16, color: "#117447", fontSize: 14, fontWeight: "700" },
   disabled: { opacity: 0.45 },
 });

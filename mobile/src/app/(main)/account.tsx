@@ -18,7 +18,12 @@ import { typography } from "@/constants/typography";
 import { appColors } from "@/constants/app-theme";
 import { clearAuthenticatedSession } from "@/features/auth/sign-out";
 import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
-import { avatarSource, uploadAvatar, validateAvatar } from "@/features/profile/avatar-api";
+import {
+  avatarSource,
+  uploadAvatar,
+  validateAvatar,
+} from "@/features/profile/avatar-api";
+import { getDemoRole } from "@/features/navigation/feature-routes";
 
 export default function AccountScreen() {
   const { width } = useWindowDimensions();
@@ -30,27 +35,43 @@ export default function AccountScreen() {
   const [isAvatarSaving, setIsAvatarSaving] = useState(false);
   const [avatarError, setAvatarError] = useState("");
 
-  useFocusEffect(useCallback(() => {
-    setAvatarVersion(Date.now());
-    setAvatarAvailable(true);
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      setAvatarVersion(Date.now());
+      setAvatarAvailable(true);
+    }, []),
+  );
 
   async function changeAvatar() {
     if (!session || isAvatarSaving) return;
     setAvatarError("");
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
       if (result.canceled) return;
       const asset = result.assets[0];
       const validation = validateAvatar(asset);
-      if (validation) { setAvatarError(validation); return; }
+      if (validation) {
+        setAvatarError(validation);
+        return;
+      }
       setIsAvatarSaving(true);
       await uploadAvatar(session, asset);
       setAvatarAvailable(true);
       setAvatarVersion(Date.now());
     } catch (error) {
-      setAvatarError(error instanceof Error ? error.message : "Không cập nhật được ảnh đại diện.");
-    } finally { setIsAvatarSaving(false); }
+      setAvatarError(
+        error instanceof Error
+          ? error.message
+          : "Không cập nhật được ảnh đại diện.",
+      );
+    } finally {
+      setIsAvatarSaving(false);
+    }
   }
 
   async function handleLogout() {
@@ -73,6 +94,7 @@ export default function AccountScreen() {
   }
 
   if (!session) return <SafeAreaView style={styles.safeArea} />;
+  const patientAccount = getDemoRole(session.user) === "patient";
 
   const links = [
     {
@@ -96,22 +118,64 @@ export default function AccountScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
-      <ScrollView contentContainerStyle={[styles.content, isWide && styles.contentWide]}>
+    <SafeAreaView
+      style={[styles.safeArea, patientAccount && styles.patientSafeArea]}
+      edges={["bottom"]}
+    >
+      <ScrollView
+        contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+      >
+        {patientAccount ? (
+          <Text style={styles.eyebrow}>THÔNG TIN CÁ NHÂN</Text>
+        ) : null}
         <Text style={styles.title}>Tài khoản</Text>
-        <View style={styles.identityCard}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Thay ảnh đại diện" accessibilityState={{ disabled: isAvatarSaving }} disabled={isAvatarSaving} onPress={() => void changeAvatar()} style={styles.avatarControl}>
-          <View style={styles.avatar}>
-            {avatarAvailable && avatarSource(session, avatarVersion)
-              ? <Image source={avatarSource(session, avatarVersion)} style={styles.avatarImage} onError={() => setAvatarAvailable(false)} />
-              : <Text style={styles.avatarText}>
-              {session.user.full_name.trim().charAt(0).toUpperCase()}
-            </Text>}
-          </View>
-          <View style={styles.editBadge}><Text style={styles.editGlyph}>✎</Text></View>
+        <View
+          style={[
+            styles.identityCard,
+            patientAccount && styles.patientIdentityCard,
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Thay ảnh đại diện"
+            accessibilityState={{ disabled: isAvatarSaving }}
+            disabled={isAvatarSaving}
+            onPress={() => void changeAvatar()}
+            style={styles.avatarControl}
+          >
+            <View style={styles.avatar}>
+              {avatarAvailable && avatarSource(session, avatarVersion) ? (
+                <Image
+                  source={avatarSource(session, avatarVersion)}
+                  style={styles.avatarImage}
+                  onError={() => setAvatarAvailable(false)}
+                />
+              ) : (
+                <Text style={styles.avatarText}>
+                  {session.user.full_name.trim().charAt(0).toUpperCase()}
+                </Text>
+              )}
+            </View>
+            <View style={styles.editBadge}>
+              <Text style={styles.editGlyph}>✎</Text>
+            </View>
           </Pressable>
-          {isAvatarSaving && <ActivityIndicator color={appColors.primary} style={styles.avatarSpinner} />}
-          {!!avatarError && <Text style={styles.avatarError}>{avatarError}</Text>}
+          {isAvatarSaving && (
+            <ActivityIndicator
+              color={appColors.primary}
+              style={styles.avatarSpinner}
+            />
+          )}
+          {!!avatarError && (
+            <Text style={styles.avatarError}>{avatarError}</Text>
+          )}
+          {patientAccount ? (
+            <View style={styles.patientIdentityCopy}>
+              <Text style={styles.patientIdentityName}>
+                {session.user.full_name}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <Text style={styles.sectionTitle}>Quản lý tài khoản</Text>
@@ -128,7 +192,9 @@ export default function AccountScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-              <View style={styles.linkIcon}><Text style={styles.linkGlyph}>{link.glyph}</Text></View>
+                <View style={styles.linkIcon}>
+                  <Text style={styles.linkGlyph}>{link.glyph}</Text>
+                </View>
                 <View style={styles.linkCopy}>
                   <Text style={styles.linkTitle}>{link.title}</Text>
                   <Text style={styles.linkDescription}>{link.description}</Text>
@@ -161,6 +227,7 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
+  patientSafeArea: { backgroundColor: "#F7F6F2" },
   content: {
     flexGrow: 1,
     width: "100%",
@@ -171,6 +238,12 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   contentWide: { paddingHorizontal: 32 },
+  eyebrow: {
+    color: appColors.primaryDark,
+    fontSize: 11,
+    letterSpacing: 1.1,
+    fontFamily: typography.bold,
+  },
   title: {
     marginTop: 0,
     color: appColors.ink,
@@ -184,6 +257,33 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 14,
   },
+  patientIdentityCard: {
+    marginTop: 24,
+    paddingVertical: 26,
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    backgroundColor: "#172C2C",
+  },
+  patientIdentityCopy: { marginTop: 14, alignItems: "center", gap: 4 },
+  patientIdentityName: {
+    color: "#FFFFFF",
+    fontSize: 21,
+    lineHeight: 29,
+    textAlign: "center",
+    fontFamily: typography.bold,
+  },
+  patientIdentityPhone: {
+    color: "#CDDFDB",
+    fontSize: 15,
+    fontFamily: typography.medium,
+  },
+  patientIdentityHint: {
+    marginTop: 8,
+    color: "#8BE1D6",
+    fontSize: 13,
+    textAlign: "center",
+    fontFamily: typography.regular,
+  },
   avatarControl: { width: 104, height: 104 },
   avatar: {
     width: 96,
@@ -195,7 +295,19 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   avatarImage: { width: 96, height: 96, borderRadius: 48 },
-  editBadge: { position: "absolute", right: 0, bottom: 0, width: 32, height: 32, borderRadius: 16, backgroundColor: appColors.primary, borderWidth: 2, borderColor: appColors.surface, alignItems: "center", justifyContent: "center" },
+  editBadge: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: appColors.primary,
+    borderWidth: 2,
+    borderColor: appColors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   editGlyph: { color: appColors.surface, fontSize: 19, lineHeight: 24 },
   avatarSpinner: { marginTop: 4 },
   avatarError: { color: "#B42318", textAlign: "center", fontSize: 13 },
@@ -209,25 +321,33 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 13,
     color: appColors.ink,
-    fontSize: 18,
+    fontSize: 21,
     fontWeight: "800",
     fontFamily: typography.medium,
   },
   links: { gap: 10 },
   linkCard: {
-    minHeight: 88,
+    minHeight: 96,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
     borderColor: appColors.border,
-    borderRadius: 16,
+    borderRadius: 18,
     backgroundColor: appColors.surface,
-    paddingHorizontal: 17,
+    paddingHorizontal: 18,
     paddingVertical: 12,
   },
   linkCopy: { flex: 1 },
-  linkIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#E8F3F0', alignItems: 'center', justifyContent: 'center', marginRight: 14 },
-  linkGlyph: { color: appColors.primary, fontSize: 24, fontWeight: '700' },
+  linkIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#E8F3F0",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  linkGlyph: { color: appColors.primary, fontSize: 24, fontWeight: "700" },
   linkTitle: {
     color: appColors.ink,
     fontFamily: typography.extraBold,
@@ -237,8 +357,8 @@ const styles = StyleSheet.create({
   linkDescription: {
     marginTop: 4,
     color: appColors.muted,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
   },
   arrow: {
     color: appColors.primary,

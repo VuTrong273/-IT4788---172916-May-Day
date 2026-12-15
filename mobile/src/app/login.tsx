@@ -119,6 +119,9 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <Pressable onPress={() => router.push('/teacher')}>
+            <Text style={{ color: '#168ACB', textAlign: 'right', padding: 8 }}>Đăng nhập backend thầy →</Text>
+          </Pressable>
           <View style={styles.header}>
             <View style={styles.brandRow}>
               <View style={styles.brandMark}>
@@ -172,9 +175,9 @@ export default function LoginScreen() {
 
           <View style={styles.loginCard}>
             <View style={styles.cardHeading}>
-              <Text style={styles.title}>ĐĂNG NHẬP</Text>
+              <Text style={styles.title}>Đăng nhập</Text>
               <Text style={styles.subtitle}>
-                Chào mừng bạn đến với hệ thống MayDay
+                Tiếp tục theo dõi sức khỏe của bạn cùng MayDay.
               </Text>
             </View>
 

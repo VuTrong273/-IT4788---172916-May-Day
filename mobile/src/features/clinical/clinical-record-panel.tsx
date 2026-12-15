@@ -6,6 +6,7 @@ import { appColors } from '@/constants/app-theme';
 import { AppIcon } from '@/components/ui/app-icon';
 import type { Session } from '@/features/auth/session';
 import { canAccess } from '@/features/auth/permissions';
+import { getDemoRole } from '@/features/navigation/feature-routes';
 import {
   clinicalApi,
   type LabRequestWithResults,
@@ -190,8 +191,12 @@ export function ClinicalRecordPanel({ session, recordId, canWrite, mode = 'both'
     }));
   }
 
+  const patientView = getDemoRole(session.user) === 'patient';
+  const labItems = labRequests?.flatMap((request) => request.items) ?? [];
+  const completedLabItems = labItems.filter((item) => item.result_value !== null && item.result_value !== undefined).length;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, patientView && styles.patientContainer]}>
       <View style={styles.heading}>
         <View style={styles.headingCopy}>
           <Text style={styles.kicker}>KẾT QUẢ / ĐIỀU TRỊ</Text>
@@ -206,17 +211,25 @@ export function ClinicalRecordPanel({ session, recordId, canWrite, mode = 'both'
 
       {mode !== 'prescription' && canAccess(session,'GET',`/lab-results/${recordId}`) ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Chỉ định và kết quả xét nghiệm</Text>
+        {patientView && labRequests && labItems.length > 0 ? <View style={styles.labSummary}>
+          <View><Text style={styles.summaryNumber}>{completedLabItems}/{labItems.length}</Text><Text style={styles.summaryLabel}>xét nghiệm có kết quả</Text></View>
+          <AppIcon name="labs" size={30} color={appColors.surface} />
+        </View> : null}
         {labError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{labError}</Text> : null}
         {labRequests?.length === 0 ? <View style={styles.emptyState}><AppIcon name="labs" size={28} /><Text style={styles.itemTitle}>Chưa có chỉ định xét nghiệm</Text><Text style={styles.help}>Kết quả sẽ xuất hiện tại đây khi được cập nhật.</Text></View> : null}
-        {labRequests?.map((request) => (
-          <View key={request.id} style={styles.dataCard}>
+        {labRequests?.map((request, requestIndex) => (
+          <View key={request.id} style={[styles.dataCard, patientView && styles.patientDataCard]}>
+            {patientView ? <Text style={styles.cardEyebrow}>PHIẾU XÉT NGHIỆM {String(requestIndex + 1).padStart(2, '0')}</Text> : null}
             <View style={styles.dataHeading}><Text style={styles.cardTitle}>Phiếu #{request.id}</Text><Text style={styles.labBadge}>{labStatus(request.status)}</Text></View>
             {request.note ? <Text style={styles.help}>{request.note}</Text> : null}
-            {request.items.map((item) => {
+            {request.items.map((item, itemIndex) => {
               const hasResult = item.result_value !== null && item.result_value !== undefined;
               return (
-                <View key={item.id} style={styles.listItem}>
-                  <Text style={styles.itemTitle}>{item.test_name}</Text>
+                <View key={item.id} style={[styles.listItem, patientView && styles.patientListItem]}>
+                  <View style={styles.testHeading}>
+                    {patientView ? <View style={styles.itemNumber}><Text style={styles.itemNumberText}>{String(itemIndex + 1).padStart(2, '0')}</Text></View> : null}
+                    <Text style={[styles.itemTitle, patientView && styles.patientItemTitle]}>{item.test_name}</Text>
+                  </View>
                   {canWrite && canAccess(session,'POST','/lab-results') ? (
                     <>
                       {hasResult ? <Text style={styles.help}>Đã lưu trên máy chủ: {item.result_value}</Text> : null}
@@ -237,10 +250,11 @@ export function ClinicalRecordPanel({ session, recordId, canWrite, mode = 'both'
                     </>
                   ) : hasResult ? (
                     <>
-                      <Text style={styles.value}>{item.result_value}</Text>
+                      {patientView ? <Text style={styles.resultLabel}>KẾT QUẢ</Text> : null}
+                      <Text style={[styles.value, patientView && styles.patientResultValue]}>{item.result_value}</Text>
                       {item.result_note ? <Text style={styles.help}>{item.result_note}</Text> : null}
                     </>
-                  ) : <Text style={styles.pendingResult}>Đang chờ kết quả</Text>}
+                  ) : <Text style={[styles.pendingResult, patientView && styles.pendingResultBadge]}>Đang chờ kết quả</Text>}
                 </View>
               );
             })}
@@ -284,19 +298,27 @@ export function ClinicalRecordPanel({ session, recordId, canWrite, mode = 'both'
           <View style={styles.emptyState}><AppIcon name="prescriptions" size={28} /><Text style={styles.itemTitle}>Chưa có đơn thuốc</Text><Text style={styles.help}>Đơn thuốc sẽ hiển thị sau khi bác sĩ kê đơn.</Text></View>
         ) : null}
         {prescription ? (
-          <View style={styles.dataCard}>
-            <View style={styles.dataHeading}><AppIcon name="prescriptions" size={22} /><Text style={styles.cardTitle}>Đơn thuốc #{prescription.prescription_id}</Text></View>
-            {prescription.note ? <Text style={styles.help}>{prescription.note}</Text> : null}
-            {prescription.items.map((item) => (
-              <View key={item.prescription_item_id} style={styles.listItem}>
-                <Text style={styles.itemTitle}>{item.medicine_name}</Text>
+          <View style={[styles.dataCard, patientView && styles.prescriptionCard]}>
+            {patientView ? <View style={styles.prescriptionHeader}>
+              <Text style={styles.prescriptionEyebrow}>ĐƠN THUỐC CỦA BẠN</Text>
+              <Text style={styles.prescriptionTitle}>Đơn #{prescription.prescription_id}</Text>
+              {prescription.created_at ? <Text style={styles.prescriptionDate}>Kê ngày {dateLabel(prescription.created_at)}</Text> : null}
+              <Text style={styles.prescriptionCount}>{prescription.items.length} loại thuốc</Text>
+            </View> : <View style={styles.dataHeading}><AppIcon name="prescriptions" size={22} /><Text style={styles.cardTitle}>Đơn thuốc #{prescription.prescription_id}</Text></View>}
+            {prescription.note ? <View style={patientView && styles.prescriptionNote}><Text style={patientView ? styles.noteText : styles.help}>{prescription.note}</Text></View> : null}
+            {prescription.items.map((item, index) => (
+              <View key={item.prescription_item_id} style={[styles.listItem, patientView && styles.medicineCard]}>
+                <View style={styles.testHeading}>
+                  {patientView ? <View style={styles.medicineNumber}><Text style={styles.medicineNumberText}>{String(index + 1).padStart(2, '0')}</Text></View> : null}
+                  <Text style={[styles.itemTitle, patientView && styles.medicineTitle]}>{item.medicine_name}</Text>
+                </View>
                 <View style={styles.doseGrid}>
                   {[['Liều dùng', item.dosage], ['Tần suất', item.frequency], ['Thời gian', item.duration]].map(([label, value]) => <View key={label} style={styles.doseCell}><Text style={styles.doseLabel}>{label}</Text><Text style={styles.doseValue}>{value || 'Chưa ghi nhận'}</Text></View>)}
                 </View>
-                {item.instruction ? <Text style={styles.help}>{item.instruction}</Text> : null}
+                {item.instruction ? <View style={patientView && styles.instructionBox}><Text style={patientView ? styles.instructionText : styles.help}>{item.instruction}</Text></View> : null}
               </View>
             ))}
-            {prescription.created_at ? <Text style={styles.help}>Kê lúc {dateLabel(prescription.created_at)}</Text> : null}
+            {!patientView && prescription.created_at ? <Text style={styles.help}>Kê lúc {dateLabel(prescription.created_at)}</Text> : null}
           </View>
         ) : null}
         {canWrite && canAccess(session,'POST','/prescriptions') && prescriptionLoaded && !prescription ? (
@@ -356,30 +378,58 @@ function Button({ label, disabled, onPress }: { label: string; disabled: boolean
 
 const styles = StyleSheet.create({
   container: { marginTop: 26, gap: 18 },
+  patientContainer: { marginTop: 22 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   headingCopy: { flex: 1, minWidth: 0 },
-  kicker: { color: appColors.primary, fontSize: 10, fontWeight: '800', letterSpacing: 0.9 },
-  title: { marginTop: 5, color: appColors.ink, fontSize: 20, fontWeight: '700' },
-  section: { gap: 12, borderWidth: 1, borderColor: appColors.border, borderRadius: 16, backgroundColor: appColors.surface, padding: 16 },
-  sectionTitle: { color: appColors.ink, fontSize: 17, fontWeight: '800' },
-  help: { color: appColors.muted, fontSize: 13, lineHeight: 19 },
+  kicker: { color: appColors.primary, fontSize: 13, fontWeight: '800', letterSpacing: 0.9 },
+  title: { marginTop: 5, color: appColors.ink, fontSize: 23, lineHeight: 31, fontWeight: '800' },
+  section: { gap: 14, borderWidth: 1, borderColor: appColors.border, borderRadius: 18, backgroundColor: appColors.surface, padding: 18 },
+  sectionTitle: { color: appColors.ink, fontSize: 20, lineHeight: 28, fontWeight: '800' },
+  help: { color: appColors.muted, fontSize: 16, lineHeight: 24 },
   loading: { marginVertical: 6 },
-  refresh: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: appColors.border, borderRadius: 10 },
-  refreshText: { color: appColors.primary, fontWeight: '700' },
+  refresh: { minHeight: 56, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1.5, borderColor: appColors.primary, borderRadius: 12 },
+  refreshText: { color: appColors.primaryDark, fontSize: 15, fontWeight: '800' },
   success: { color: '#117447', fontSize: 14, fontWeight: '700' },
   error: { color: '#A62F3D', fontSize: 13, lineHeight: 19 },
   dataCard: { gap: 12, padding: 14, backgroundColor: appColors.surface, borderRadius: 12, borderWidth: 1, borderColor: appColors.border },
+  patientDataCard: { padding: 18, borderRadius: 18 },
+  cardEyebrow: { color: appColors.primary, fontSize: 13, fontWeight: '800', letterSpacing: 0.8 },
+  labSummary: { minHeight: 110, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, borderRadius: 17, backgroundColor: appColors.primary },
+  summaryNumber: { color: appColors.surface, fontSize: 30, fontWeight: '800' },
+  summaryLabel: { marginTop: 3, color: appColors.surface, fontSize: 16 },
   dataHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  labBadge: { fontSize: 11, color: appColors.primary, backgroundColor: appColors.primarySoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5, overflow: 'hidden' },
-  pendingResult: { color: appColors.warmInk, fontSize: 13 },
+  labBadge: { fontSize: 14, fontWeight: '700', color: appColors.primaryDark, backgroundColor: appColors.primarySoft, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, overflow: 'hidden' },
+  pendingResult: { color: appColors.warmInk, fontSize: 16 },
+  pendingResultBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, backgroundColor: '#FFF3E2', overflow: 'hidden' },
   emptyState: { alignItems: 'center', padding: 20, gap: 9, backgroundColor: appColors.canvas, borderRadius: 12 },
-  doseGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12, backgroundColor: appColors.canvas, borderRadius: 10 },
-  doseCell: { flex: 1, minWidth: 74, gap: 5 },
-  doseLabel: { color: appColors.muted, fontSize: 11 },
-  doseValue: { color: appColors.ink, fontSize: 13, lineHeight: 19, fontWeight: '500' },
+  doseGrid: { gap: 0, paddingHorizontal: 14, backgroundColor: appColors.primarySoft, borderRadius: 12 },
+  doseCell: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: appColors.border },
+  doseLabel: { width: 94, color: appColors.muted, fontSize: 15, lineHeight: 22 },
+  doseValue: { flex: 1, color: appColors.ink, fontSize: 17, lineHeight: 25, fontWeight: '700' },
   formCard: { gap: 10, padding: 13, borderRadius: 12, borderWidth: 1, borderColor: appColors.border },
   cardTitle: { color: appColors.ink, fontSize: 15, fontWeight: '800' },
   listItem: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: appColors.border },
+  patientListItem: { paddingVertical: 18 },
+  testHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemNumber: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: appColors.primarySoft },
+  itemNumberText: { color: appColors.primaryDark, fontSize: 13, fontWeight: '800' },
+  patientItemTitle: { flex: 1, fontSize: 18, lineHeight: 26 },
+  resultLabel: { marginTop: 4, color: appColors.muted, fontSize: 13, fontWeight: '800', letterSpacing: 0.7 },
+  patientResultValue: { color: appColors.primaryDark, fontSize: 24, lineHeight: 33, fontWeight: '800' },
+  prescriptionCard: { gap: 14, padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
+  prescriptionHeader: { padding: 22, borderRadius: 18, backgroundColor: appColors.primary },
+  prescriptionEyebrow: { color: appColors.surface, fontSize: 13, fontWeight: '800', letterSpacing: 0.8 },
+  prescriptionTitle: { marginTop: 10, color: appColors.surface, fontSize: 25, lineHeight: 34, fontWeight: '800' },
+  prescriptionDate: { marginTop: 7, color: appColors.surface, fontSize: 16 },
+  prescriptionCount: { alignSelf: 'flex-start', marginTop: 15, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, color: appColors.primaryDark, backgroundColor: appColors.surface, overflow: 'hidden', fontSize: 15, fontWeight: '800' },
+  prescriptionNote: { padding: 14, borderRadius: 12, backgroundColor: appColors.primarySoft },
+  noteText: { color: appColors.primaryDark, fontSize: 16, lineHeight: 24 },
+  medicineCard: { gap: 14, padding: 18, borderRadius: 17, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface },
+  medicineNumber: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: appColors.primary },
+  medicineNumberText: { color: appColors.surface, fontSize: 12, fontWeight: '800' },
+  medicineTitle: { flex: 1, color: appColors.ink, fontSize: 20, lineHeight: 28, fontWeight: '800' },
+  instructionBox: { padding: 12, borderRadius: 10, backgroundColor: appColors.primarySoft },
+  instructionText: { color: appColors.primaryDark, fontSize: 16, lineHeight: 24 },
   itemTitle: { color: appColors.ink, fontSize: 14, fontWeight: '700' },
   value: { color: appColors.ink, fontSize: 14, lineHeight: 20 },
   input: { minHeight: 44, borderWidth: 1, borderColor: appColors.border, borderRadius: 10, backgroundColor: appColors.surface, color: appColors.ink, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },

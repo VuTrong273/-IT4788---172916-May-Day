@@ -153,6 +153,10 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <Link to="/teacher" className="nav-item" onClick={() => setMobileOpen(false)}>
+          <Icon name="shield" size={19} />
+          <span>Backend thầy</span>
+        </Link>
         <div className="sidebar__bottom">
           <div className="sidebar__support">
             <span className="sidebar__support-icon">
