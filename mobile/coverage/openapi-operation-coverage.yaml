@@ -13,6 +13,8 @@ operations:
   - ["POST","/auth/reset-password","resetPassword","Auth",["public"],"T004","planned"]
   - ["PUT","/auth/change-password","changePassword","Auth",["admin","doctor","patient"],"T004","planned"]
   - ["POST","/auth/admin/create-staff","adminCreateStaff","Auth",["admin"],"T012","planned"]
+  - ["GET","/red-flag/config","getRedFlagConfig","Red Flag",["public"],"T018","planned"]
+  - ["POST","/red-flag/evaluate","evaluateRedFlag","Red Flag",["public"],"T018","planned"]
   - ["GET","/profile","getProfile","Profile",["admin","doctor","patient"],"T004","planned"]
   - ["PUT","/profile","updateProfile","Profile",["admin","doctor","patient"],"T004","planned"]
   - ["POST","/admin/users","adminCreateUser","Admin - Users",["admin"],"T012","planned"]

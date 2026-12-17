@@ -24,6 +24,7 @@ import {
 } from '@/features/auth/login-schema';
 import { styles } from '@/features/auth/login-styles';
 import { saveSession } from '@/features/auth/session';
+import { redFlagStyles } from '@/features/red-flag/red-flag-styles';
 
 
 export default function LoginScreen() {
@@ -172,6 +173,29 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.headerDivider} />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Kiểm tra dấu hiệu phản vệ, không cần đăng nhập"
+            onPress={() => router.push('/red-flag')}
+            style={({ pressed }) => [
+              redFlagStyles.entryCard,
+              pressed && redFlagStyles.pressed,
+            ]}
+          >
+            <View style={redFlagStyles.entryIcon}>
+              <Text style={redFlagStyles.entryIconText}>!</Text>
+            </View>
+            <View style={redFlagStyles.entryBody}>
+              <Text style={redFlagStyles.entryTitle}>
+                Sàng lọc “Báo động đỏ”
+              </Text>
+              <Text style={redFlagStyles.entryText}>
+                Lần đầu đến khám hoặc đang sưng nề, khó thở? Kiểm tra nhanh trong 30 giây, không cần tài khoản.
+              </Text>
+            </View>
+            <Text style={redFlagStyles.entryArrow}>›</Text>
+          </Pressable>
 
           <View style={styles.loginCard}>
             <View style={styles.cardHeading}>
