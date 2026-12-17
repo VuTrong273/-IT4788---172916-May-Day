@@ -33,3 +33,12 @@ npm run dev
 
 Phạm vi frontend và danh sách luồng đã/ chưa được backend hỗ trợ được mô tả tại [`Docs/PHAM_VI_FRONTEND.md`](Docs/PHAM_VI_FRONTEND.md).
 
+## Sàng lọc "Báo động đỏ" (Bước 0)
+
+Code tại [`backend/src/red-flag/`](backend/src/red-flag/). Màn hình đầu tiên khi mở app, chưa cần đăng nhập: bệnh nhân chọn các dấu hiệu nghi phản vệ, có ít nhất một dấu hiệu thì app báo động đỏ và cho gọi 115, không có thì chuyển sang đăng ký.
+
+- `GET /api/v1/red-flag/config`: trả 4 dấu hiệu, số cấp cứu, câu cảnh báo và hướng dẫn sơ cứu.
+- `POST /api/v1/red-flag/evaluate`: nhận `{ "answers": ["DYSPNEA"] }`, trả `result` (`red_flag` | `clear`) và `next_step` (`emergency` | `signup`).
+
+Cả hai API công khai, **không đọc/ghi database** và không cần migration. Nội dung nằm trong [`red-flag.content.ts`](backend/src/red-flag/red-flag.content.ts). Sau sàng lọc, app dùng lại các API có sẵn: `/auth/signup` (không dùng mã His) → `/auth/login` → `/medical_records/classify` → `POST /medical_records`. Hợp đồng chi tiết ở tag **Red Flag** trong [OpenAPI](<Docs/[MayDay] openapi.yaml>).
+

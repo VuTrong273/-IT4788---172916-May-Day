@@ -27,6 +27,9 @@ info:
     | POST | `/auth/reset-password` | Đặt lại mật khẩu bằng OTP *(bổ sung)* | công khai |
     | PUT | `/auth/change-password` | Đổi mật khẩu | admin, doctor, patient |
     | POST | `/auth/admin/create-staff` | Admin tạo tài khoản nhân viên | admin |
+    | **Red Flag** | | | |
+    | GET | `/red-flag/config` | Nội dung sàng lọc "Báo động đỏ" (Bước 0) *(bổ sung)* | công khai |
+    | POST | `/red-flag/evaluate` | Đánh giá câu trả lời sàng lọc "Báo động đỏ" *(bổ sung)* | công khai |
     | **Profile** | | | |
     | GET | `/profile` | Xem hồ sơ cá nhân | admin, doctor, patient |
     | PUT | `/profile` | Cập nhật hồ sơ cá nhân | admin, doctor, patient |
@@ -272,6 +275,7 @@ security: [{bearerAuth: []}]
 tags:
 - name: Auth
   description: Đăng ký, đăng nhập, đăng xuất, quên/đặt lại/đổi mật khẩu, admin tạo nhân viên.
+- {name: Red Flag, description: 'Sàng lọc "Báo động đỏ" (nghi phản vệ) trước khi đăng ký/đăng nhập. Không dùng database.'}
 - {name: Profile, description: Hồ sơ cá nhân của người dùng đang đăng nhập.}
 - {name: Admin - Users, description: Admin quản lý tài khoản người dùng.}
 - {name: RBAC - Roles, description: Vai trò.}
@@ -5382,6 +5386,93 @@ paths:
         '404': {$ref: '#/components/responses/E404_8103'}
         '500': {$ref: '#/components/responses/E500_9901'}
         '503': {$ref: '#/components/responses/E503_9902'}
+  /red-flag/config:
+    get:
+      tags: [Red Flag]
+      summary: Nội dung sàng lọc "Báo động đỏ"
+      operationId: getRedFlagConfig
+      description: |-
+        > **[BỔ SUNG]** API không có trong tài liệu gốc của thầy, nhóm tự thiết kế.
+
+        **API công khai** - không cần token. Màn hình đầu tiên khi mở app (Bước 0), kể cả người đã có tài khoản.
+
+        Trả 4 dấu hiệu nguy hiểm, số gọi cấp cứu, câu cảnh báo và hướng dẫn sơ cứu. Nội dung là hằng số trong code (`backend/src/red-flag/red-flag.content.ts`), **không đọc database**; đổi câu chữ thì tăng `version`. App nên đóng gói sẵn một bản sao để vẫn hiện được cảnh báo khi mất mạng.
+
+        **Mã trả về (HTTP: code nghiệp vụ):**
+        - **200**: 1000
+        - **500**: 9901
+      security: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GetRedFlagConfigResponse'}
+              examples:
+                success_1000:
+                  summary: 1000 - OK
+                  value:
+                    code: '1000'
+                    message: OK
+                    data:
+                      version: 1
+                      emergency_number: '115'
+                      questions:
+                      - {code: DYSPNEA, text: 'Khó thở, thở khò khè hoặc cảm giác nghẹn họng'}
+                      - {code: SYNCOPE, text: 'Chóng mặt, xây xẩm mặt mày, tức ngực hoặc cảm thấy sắp ngất'}
+                      - {code: ANGIOEDEMA, text: 'Sưng nề nhanh ở môi, lưỡi hoặc cổ họng'}
+                      - {code: GI, text: Đau bụng quặn hoặc nôn mửa liên tục}
+                      alert:
+                        title: NGUY CƠ PHẢN VỆ
+                        message: Đến ngay cơ sở y tế gần nhất hoặc dùng Adrenalin nếu có sẵn. Không tiếp tục khai báo trong app.
+                        call_prompt: Bạn có muốn gọi cấp cứu ngay bây giờ không?
+                      first_aid: 'Trong lúc chờ: nằm đầu thấp, kê cao chân, không đứng lên đột ngột. Nếu có bút Adrenalin, tiêm mặt ngoài giữa đùi.'
+        '500': {$ref: '#/components/responses/E500_9901'}
+  /red-flag/evaluate:
+    post:
+      tags: [Red Flag]
+      summary: Đánh giá câu trả lời sàng lọc "Báo động đỏ"
+      operationId: evaluateRedFlag
+      description: |-
+        > **[BỔ SUNG]** API không có trong tài liệu gốc của thầy, nhóm tự thiết kế.
+
+        **API công khai** - không cần token. **Không lưu** câu trả lời hay kết quả vào database.
+
+        `answers` là mảng mã dấu hiệu bệnh nhân đã chọn (lấy từ `/red-flag/config`); mảng rỗng nghĩa là "Tôi không có dấu hiệu nào". Mã trùng được gộp.
+        - Có ít nhất 1 dấu hiệu → `result = red_flag`, `next_step = emergency`: app hiện popup đỏ, cho gọi `emergency_number` qua `tel:` và dừng luồng.
+        - Không có dấu hiệu → `result = clear`, `next_step = signup`: app chuyển sang câu phân loại cấp/mạn và form đăng ký (`/auth/signup`, không dùng mã His).
+
+        Thiếu `answers` → `2001`; sai kiểu → `2002`; mã không tồn tại hoặc quá 4 phần tử → `2003`; body không phải object → `2007`.
+
+        **Mã trả về (HTTP: code nghiệp vụ):**
+        - **200**: 1000
+        - **400**: 2001, 2002, 2003, 2007
+        - **500**: 9901
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/EvaluateRedFlagRequest'}}}
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvaluateRedFlagResponse'}
+              examples:
+                red_flag_1000:
+                  summary: 1000 - Có dấu hiệu nguy hiểm
+                  value:
+                    code: '1000'
+                    message: OK
+                    data: {result: red_flag, matched: [DYSPNEA, ANGIOEDEMA], next_step: emergency, emergency_number: '115', version: 1}
+                clear_1000:
+                  summary: 1000 - Không có dấu hiệu
+                  value:
+                    code: '1000'
+                    message: OK
+                    data: {result: clear, matched: [], next_step: signup, emergency_number: '115', version: 1}
+        '400': {$ref: '#/components/responses/E400_2001_2002_2003_2007'}
+        '500': {$ref: '#/components/responses/E500_9901'}
 components:
   securitySchemes:
     bearerAuth:
@@ -5390,6 +5481,61 @@ components:
       bearerFormat: JWT
       description: 'Header `Authorization: Bearer <token>`. Token lấy từ /auth/login.'
   schemas:
+    RedFlagCode:
+      type: string
+      enum: [DYSPNEA, SYNCOPE, ANGIOEDEMA, GI]
+      description: 'DYSPNEA = khó thở/khò khè/nghẹn họng; SYNCOPE = chóng mặt/tức ngực/sắp ngất; ANGIOEDEMA = sưng môi/lưỡi/họng; GI = đau bụng quặn/nôn liên tục.'
+    GetRedFlagConfigResponse:
+      allOf:
+      - {$ref: '#/components/schemas/BaseResponse'}
+      - type: object
+        properties:
+          data:
+            type: object
+            required: [version, emergency_number, questions, alert, first_aid]
+            properties:
+              version: {type: integer, example: 1}
+              emergency_number: {type: string, example: '115'}
+              questions:
+                type: array
+                items:
+                  type: object
+                  required: [code, text]
+                  properties:
+                    code: {$ref: '#/components/schemas/RedFlagCode'}
+                    text: {type: string}
+              alert:
+                type: object
+                properties:
+                  title: {type: string}
+                  message: {type: string}
+                  call_prompt: {type: string}
+              first_aid: {type: string}
+    EvaluateRedFlagRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          maxItems: 4
+          items: {$ref: '#/components/schemas/RedFlagCode'}
+          example: [DYSPNEA]
+    EvaluateRedFlagResponse:
+      allOf:
+      - {$ref: '#/components/schemas/BaseResponse'}
+      - type: object
+        properties:
+          data:
+            type: object
+            required: [result, matched, next_step, emergency_number, version]
+            properties:
+              result: {type: string, enum: [red_flag, clear]}
+              matched:
+                type: array
+                items: {$ref: '#/components/schemas/RedFlagCode'}
+              next_step: {type: string, enum: [emergency, signup]}
+              emergency_number: {type: string, example: '115'}
+              version: {type: integer, example: 1}
     EndpointGrant:
       type: object
       required: [method, path]
