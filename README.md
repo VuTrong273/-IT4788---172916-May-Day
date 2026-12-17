@@ -40,5 +40,7 @@ Code tại [`backend/src/red-flag/`](backend/src/red-flag/). Màn hình đầu t
 - `GET /api/v1/red-flag/config`: trả 4 dấu hiệu, số cấp cứu, câu cảnh báo và hướng dẫn sơ cứu.
 - `POST /api/v1/red-flag/evaluate`: nhận `{ "answers": ["DYSPNEA"] }`, trả `result` (`red_flag` | `clear`) và `next_step` (`emergency` | `signup`).
 
+**Mobile:** màn đăng nhập có thẻ **Sàng lọc “Báo động đỏ”** mở [`mobile/src/app/red-flag.tsx`](mobile/src/app/red-flag.tsx) (logic trong [`mobile/src/features/red-flag/`](mobile/src/features/red-flag/)). Luồng: 4 dấu hiệu → có dấu hiệu thì popup đỏ → màn cấp cứu gọi `tel:115` + hướng dẫn sơ cứu, dừng luồng; không có thì hỏi cấp/mạn (≥ 6 tuần) → form đăng ký → tự đăng nhập và mở phiếu khám đúng nhánh. Nếu không gọi được máy chủ trong 2,5 giây, app dùng nội dung và quy tắc đóng gói sẵn nên cảnh báo vẫn hiện khi mất mạng.
+
 Cả hai API công khai, **không đọc/ghi database** và không cần migration. Nội dung nằm trong [`red-flag.content.ts`](backend/src/red-flag/red-flag.content.ts). Sau sàng lọc, app dùng lại các API có sẵn: `/auth/signup` (không dùng mã His) → `/auth/login` → `/medical_records/classify` → `POST /medical_records`. Hợp đồng chi tiết ở tag **Red Flag** trong [OpenAPI](<Docs/[MayDay] openapi.yaml>).
 

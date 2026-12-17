@@ -25,6 +25,7 @@ Thay IP trên bằng IP máy chạy backend. Mở `http://<IP>:3000/` trên trì
 
 ## Các luồng đã nối backend
 
+- Sàng lọc “Báo động đỏ” trước khi đăng ký (`/red-flag`): không cần tài khoản, vẫn chạy khi mất mạng; xem [README gốc](../README.md#sàng-lọc-báo-động-đỏ-bước-0).
 - Đăng ký, đăng nhập, hồ sơ, đổi mật khẩu và email khôi phục.
 - Chọn mẫu phiếu đang hoạt động, tạo bệnh án, lịch sử khám, lưu câu trả lời, bác sĩ tiếp nhận và hoàn tất.
 - Nhật ký đợt tổn thương: tạo, xem, sửa, xóa; thêm/đổi tên/xóa vị trí; ảnh theo mốc khởi phát, nặng nhất, trở lại bình thường; điểm ngứa/đau/rát 0–10 và số sẩn phù.

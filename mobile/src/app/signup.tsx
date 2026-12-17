@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   Image,
   KeyboardAvoidingView,
@@ -16,6 +16,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { authApi } from '@/features/auth/auth-api';
 import { styles } from '@/features/auth/login-styles';
+import {
+  INTAKE_DURATION_OPTIONS,
+  isIntakeDuration,
+} from '@/features/red-flag/red-flag-content';
+import { redFlagStyles } from '@/features/red-flag/red-flag-styles';
+import { startIntakeAfterSignup } from '@/features/red-flag/start-intake';
 
 const phonePattern = /^(03|05|07|08|09)[0-9]{8}$/;
 
@@ -27,6 +33,12 @@ const genderOptions = [
 ];
 
 export default function SignupScreen() {
+  // Có `intake` khi đến từ màn sàng lọc "Báo động đỏ" (lt6w | gte6w).
+  const params = useLocalSearchParams<{ intake?: string }>();
+  const intake = isIntakeDuration(params.intake) ? params.intake : null;
+  const intakeBranch = INTAKE_DURATION_OPTIONS.find(
+    (option) => option.value === intake,
+  )?.branch;
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState<
@@ -92,7 +104,22 @@ export default function SignupScreen() {
           : {}),
       });
 
-      router.replace('/login?role=patient&registered=1');
+      if (!intake) {
+        router.replace('/login?role=patient&registered=1');
+        return;
+      }
+
+      const outcome = await startIntakeAfterSignup({ phone, password, intake });
+      if (outcome.kind === 'record') {
+        router.replace({
+          pathname: '/medical-records/[id]',
+          params: { id: String(outcome.recordId) },
+        });
+      } else if (outcome.kind === 'signed_in') {
+        router.replace('/home');
+      } else {
+        router.replace('/login?role=patient&registered=1');
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Đăng ký thất bại.',
@@ -182,6 +209,18 @@ export default function SignupScreen() {
               </View>
 
               <View style={styles.authForm}>
+                {intakeBranch ? (
+                  <View style={redFlagStyles.screeningNotice}>
+                    <Text style={redFlagStyles.screeningNoticeTitle}>
+                      ✓ ĐÃ HOÀN TẤT SÀNG LỌC
+                    </Text>
+                    <Text style={redFlagStyles.screeningNoticeText}>
+                      Không có dấu hiệu nguy hiểm · Nhánh {intakeBranch}. Tạo tài
+                      khoản xong, ứng dụng mở ngay phiếu khai báo phù hợp.
+                    </Text>
+                  </View>
+                ) : null}
+
                 <View style={styles.authField}>
                   <Text style={styles.authLabel}>Họ và tên</Text>
                   <TextInput
@@ -315,7 +354,11 @@ export default function SignupScreen() {
                   ]}
                 >
                   <Text style={styles.authPrimaryButtonText}>
-                    {isSubmitting ? 'ĐANG ĐĂNG KÝ...' : 'ĐĂNG KÝ'}
+                    {isSubmitting
+                      ? 'ĐANG ĐĂNG KÝ...'
+                      : intake
+                        ? 'ĐĂNG KÝ VÀ BẮT ĐẦU KHAI BÁO'
+                        : 'ĐĂNG KÝ'}
                   </Text>
                 </Pressable>
 
