@@ -88,6 +88,7 @@ export function isAnyNavigationItemActive(
 }
 
 export function getWorkspacePageTitle(pathname: string, items: WorkspaceNavigationItem[]): string {
+  if (pathname.startsWith('/feature/lesion-tracking')) return 'Theo dõi tổn thương';
   if (pathname === '/profile') return 'Hồ sơ cá nhân';
   if (pathname === '/recovery-email') return 'Email khôi phục';
   if (pathname === '/change-password') return 'Đổi mật khẩu';

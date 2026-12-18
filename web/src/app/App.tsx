@@ -17,7 +17,6 @@ import { FacilitiesPage } from '@/features/operations/FacilitiesPage';
 import { TemplatesPage } from '@/features/operations/TemplatesPage';
 import { AccessPage } from '@/features/operations/AccessPage';
 import { ClinicalPage } from '@/features/operations/ClinicalPage';
-import { TeacherPage } from '@/features/teacher/TeacherPage';
 
 function ProtectedRoute() {
   const { session } = useAuth();
@@ -37,7 +36,6 @@ export function App() {
     <Routes>
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/teacher" element={<TeacherPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/app" element={<ProtectedRoute />}>
         <Route index element={<DashboardPage />} />

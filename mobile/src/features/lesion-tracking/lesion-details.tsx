@@ -1,5 +1,6 @@
 import { canAccess } from "@/features/auth/permissions";
 import { useCallback, useEffect, useState } from "react";
+import type * as ImagePicker from "expo-image-picker";
 import {
   ActivityIndicator,
   Image,
@@ -58,6 +59,7 @@ export function LesionDetails({
   const [pendingImage, setPendingImage] = useState<ImageAttachment | null>(
     null,
   );
+  const [selectedAsset, setSelectedAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +127,27 @@ export function LesionDetails({
     }
   }
 
+  async function selectPhoto(source: "camera" | "library") {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await chooseImages(false, source);
+      if (!result) return;
+      if (result.error) throw new Error(result.error);
+      const asset = result.assets[0];
+      if (!asset) return;
+      const validation = validateImageSelection([asset], 1);
+      if (validation) throw new Error(validation);
+      setSelectedAsset(asset);
+      setPendingImage(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Không chọn được ảnh tổn thương.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function savePhoto() {
     const values: Record<string, number | null> = {};
     for (const [key, value] of Object.entries(scores)) {
@@ -144,19 +167,21 @@ export function LesionDetails({
     else {
       let image = pendingImage;
       if (!image) {
-        const result = await chooseImages(false);
-        if (!result) return;
-        if (result.error) throw new Error(result.error);
+        let asset = selectedAsset;
+        if (!asset) {
+          const result = await chooseImages(false);
+          if (!result) return;
+          if (result.error) throw new Error(result.error);
+          asset = result.assets[0] ?? null;
+        }
+        if (!asset) return;
         const validation = validateImageSelection(
-          result.assets.map((asset) => ({
-            ...asset,
-            fileName: asset.fileName,
-          })),
+          [asset],
           1,
         );
         if (validation) throw new Error(validation);
         const form = new FormData();
-        await appendImage(form, "file", result.assets[0]);
+        await appendImage(form, "file", asset);
         image = await imageAttachmentsApi.uploadOne(session, form);
         setPendingImage(image);
       }
@@ -169,6 +194,7 @@ export function LesionDetails({
         taken_at: new Date().toISOString(),
       });
       setPendingImage(null);
+      setSelectedAsset(null);
     }
     setEditingPhoto(null);
     setScores({
@@ -363,6 +389,22 @@ export function LesionDetails({
           </Text>
           {!editingPhoto ? (
             <View>
+              {button("Chụp ảnh tổn thương", () => void selectPhoto("camera"))}
+              {button("Chọn ảnh từ thư viện", () => void selectPhoto("library"))}
+              {selectedAsset ? (
+                <Image
+                  accessibilityLabel="Ảnh tổn thương vừa chọn"
+                  source={{ uri: selectedAsset.uri }}
+                  style={styles.image}
+                />
+              ) : null}
+              {!selectedAsset && pendingImage?.file_url ? (
+                <Image
+                  accessibilityLabel="Ảnh tổn thương chờ lưu"
+                  source={{ uri: pendingImage.file_url }}
+                  style={styles.image}
+                />
+              ) : null}
               {button(locationId === null ? "✓ Toàn đợt" : "Toàn đợt", () =>
                 setLocationId(null),
               )}
@@ -410,7 +452,9 @@ export function LesionDetails({
                 ? "Lưu mốc và điểm"
                 : pendingImage
                   ? "Thử gắn lại ảnh đã tải"
-                  : "Chọn ảnh và lưu mốc",
+                  : selectedAsset
+                    ? "Lưu ảnh và mốc"
+                    : "Chọn ảnh và lưu mốc",
             () => void run(savePhoto),
           )}
           {editingPhoto

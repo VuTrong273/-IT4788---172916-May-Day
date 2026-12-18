@@ -24,7 +24,7 @@ import {
 } from '@/features/auth/login-schema';
 import { styles } from '@/features/auth/login-styles';
 import { saveSession } from '@/features/auth/session';
-import { redFlagStyles } from '@/features/red-flag/red-flag-styles';
+import { attachPendingHisCode } from '@/features/auth/onboarding-vitals';
 
 
 export default function LoginScreen() {
@@ -34,6 +34,8 @@ export default function LoginScreen() {
     password_reset?: string;
     session_expired?: string;
     session_cleanup_failed?: string;
+    onboarding?: string;
+    fromIdentify?: string;
   }>();
 
   const initialMessage = params.password_changed === '1'
@@ -80,8 +82,11 @@ export default function LoginScreen() {
         token: response.data.token,
         user: response.data.user_info,
       });
+      if (params.fromIdentify === '1') {
+        await attachPendingHisCode(response.data.user_info.user_id).catch(() => undefined);
+      }
 
-      router.replace('/home');
+      router.dismissTo('/');
     } catch (error) {
       if (shouldClearAuthSecrets(error)) {
         setValue('password', '');
@@ -104,7 +109,7 @@ export default function LoginScreen() {
       <Stack.Screen options={{ headerShown: false }} />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={styles.keyboardView}
       >
         <ImageBackground
@@ -120,9 +125,6 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Pressable onPress={() => router.push('/teacher')}>
-            <Text style={{ color: '#168ACB', textAlign: 'right', padding: 8 }}>Đăng nhập backend thầy →</Text>
-          </Pressable>
           <View style={styles.header}>
             <View style={styles.brandRow}>
               <View style={styles.brandMark}>
@@ -173,29 +175,6 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.headerDivider} />
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Kiểm tra dấu hiệu phản vệ, không cần đăng nhập"
-            onPress={() => router.push('/red-flag')}
-            style={({ pressed }) => [
-              redFlagStyles.entryCard,
-              pressed && redFlagStyles.pressed,
-            ]}
-          >
-            <View style={redFlagStyles.entryIcon}>
-              <Text style={redFlagStyles.entryIconText}>!</Text>
-            </View>
-            <View style={redFlagStyles.entryBody}>
-              <Text style={redFlagStyles.entryTitle}>
-                Sàng lọc “Báo động đỏ”
-              </Text>
-              <Text style={redFlagStyles.entryText}>
-                Lần đầu đến khám hoặc đang sưng nề, khó thở? Kiểm tra nhanh trong 30 giây, không cần tài khoản.
-              </Text>
-            </View>
-            <Text style={redFlagStyles.entryArrow}>›</Text>
-          </Pressable>
 
           <View style={styles.loginCard}>
             <View style={styles.cardHeading}>
@@ -339,7 +318,7 @@ export default function LoginScreen() {
 
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => router.push('/signup')}
+                  onPress={() => router.push('/identify')}
                   style={styles.signupLink}
                 >
                   <Text style={styles.signupLinkText}>

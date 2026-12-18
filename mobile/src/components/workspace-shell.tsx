@@ -3,7 +3,9 @@ import { router, usePathname, type Href } from 'expo-router';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -175,9 +177,6 @@ export function WorkspaceShell({ session, role, children }: Props) {
                 />
               </View>
             ) : null}
-            <Pressable accessibilityRole="button" onPress={() => router.push('/teacher')} style={{ padding: 8 }}>
-              <Text style={{ color: '#168ACB', fontWeight: '600' }}>API thầy</Text>
-            </Pressable>
             <Pressable
               accessibilityLabel={`Hồ sơ ${session.user.full_name}`}
               accessibilityRole="button"
@@ -196,7 +195,9 @@ export function WorkspaceShell({ session, role, children }: Props) {
           {jumpError ? <Text accessibilityRole="alert" style={styles.jumpError}>Không tìm thấy chức năng phù hợp. Hãy thử tên khác.</Text> : null}
 
           {showingCachedData ? <Text accessibilityRole="alert" style={styles.offlineBanner}>Đang xem dữ liệu đã lưu trên thiết bị. Cần có mạng để cập nhật.</Text> : null}
-          <View style={styles.page}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'web' ? undefined : 'padding'}
+            style={styles.page}>
             {!session.access ? (
               <View style={styles.stateCard}>
                 <Text accessibilityRole="header" style={styles.stateTitle}>
@@ -219,11 +220,11 @@ export function WorkspaceShell({ session, role, children }: Props) {
                 </Text>
               </View>
             )}
-          </View>
+          </KeyboardAvoidingView>
           {wide ? (
             <View style={styles.workspaceFooter}>
               <Text style={styles.footerText}>© {new Date().getFullYear()} May Day Healthcare</Text>
-              <Text style={styles.footerText}>Không gian làm việc</Text>
+              <Text style={styles.footerText}>{pathname.startsWith('/feature/lesion-tracking') ? 'Theo dõi tổn thương' : 'Không gian làm việc'}</Text>
             </View>
           ) : null}
           {!wide && !tablet ? (

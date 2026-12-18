@@ -6,6 +6,9 @@ import {
   type Session,
 } from './session.shared';
 
+const LOGIN_HISTORY_KEY = 'mayday_has_logged_in_before';
+const firstIntakeKey = (userId: number) => `mayday_first_intake_${userId}`;
+
 export type { Session } from './session.shared';
 
 function getWebStorage(
@@ -25,9 +28,38 @@ export async function saveSession(session: Session): Promise<void> {
   if (!storage) throw new SessionStorageError('write', 'web');
   try {
     storage.setItem(SESSION_KEY, JSON.stringify(session));
+    try { window.localStorage.setItem(LOGIN_HISTORY_KEY, '1'); } catch { /* optional device history */ }
   } catch {
     throw new SessionStorageError('write', 'web');
   }
+}
+
+export async function hasLoggedInBefore(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(LOGIN_HISTORY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function markFirstIntakePending(userId: number): Promise<void> {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(firstIntakeKey(userId), 'pending');
+}
+
+export async function isFirstIntakePending(userId: number): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(firstIntakeKey(userId)) === 'pending';
+  } catch {
+    return false;
+  }
+}
+
+export async function completeFirstIntake(userId: number): Promise<void> {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(firstIntakeKey(userId), 'complete');
 }
 
 export async function getSession(): Promise<Session | null> {

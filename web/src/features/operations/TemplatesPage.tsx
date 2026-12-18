@@ -430,6 +430,7 @@ function TemplateBuilder({
       <PageHeader
         eyebrow={`THIẾT KẾ MẪU · ${templateId}`}
         title={label(template.data.name)}
+        showTitle
         description="Sắp xếp các phần, câu hỏi và lựa chọn. Mẫu đã có bệnh án sẽ được bảo vệ khỏi thay đổi cấu trúc."
         actions={
           <Button permission={['POST', `/templates/${templateId}/sections`]}

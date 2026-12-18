@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -58,7 +58,7 @@ type EpisodeDraft = {
 
 const emptyDraft = (medicalRecordId = ""): EpisodeDraft => ({
   medicalRecordId,
-  name: "Đợt tổn thương",
+  name: "Theo dõi tổn thương",
   occurredAt: isoInput(new Date().toISOString()),
   contextTags: "",
   contextOther: "",
@@ -67,6 +67,10 @@ const emptyDraft = (medicalRecordId = ""): EpisodeDraft => ({
   medicationUnit: "",
   description: "",
 });
+
+function displayEpisodeName(name: string): string {
+  return name === "Đợt tổn thương" ? "Theo dõi tổn thương" : name;
+}
 
 function isoInput(value: string | null): string {
   if (!value) return "";
@@ -114,7 +118,7 @@ function draftFromEpisode(episode: LesionEpisode): EpisodeDraft {
   }
   return {
     medicalRecordId: episode.medical_record_id,
-    name: episode.name,
+    name: displayEpisodeName(episode.name),
     occurredAt: isoInput(episode.occurred_at),
     contextTags,
     contextOther: episode.context_other ?? "",
@@ -167,6 +171,7 @@ export function LesionEpisodeScreen({
   const [selectedRecordId, setSelectedRecordId] = useState(
     medicalRecordId ?? "",
   );
+  const [recordSelectedByUser, setRecordSelectedByUser] = useState(false);
   const [episodes, setEpisodes] = useState<LesionEpisode[]>([]);
   const [selectedEpisode, setSelectedEpisode] = useState<LesionEpisode | null>(
     null,
@@ -340,6 +345,7 @@ export function LesionEpisodeScreen({
       setEpisodes((current) =>
         sortLesionEpisodesChronologically([...current, created]),
       );
+      setSelectedEpisode(created);
       setCreating(false);
       setDraft(emptyDraft(selectedRecordId));
       setSuccess("Đã lưu ghi nhận của bạn.");
@@ -469,6 +475,9 @@ export function LesionEpisodeScreen({
   }
 
   const recordsForFilter = records;
+  const selectedRecord = records.find(
+    (record) => String(record.medical_record_id) === selectedRecordId,
+  );
   const canCreate =
     canAccess(session, "POST", "/lesion-episodes") &&
     patientView &&
@@ -494,7 +503,7 @@ export function LesionEpisodeScreen({
         {patientView ? (
           <View style={styles.patientHeader}>
             <Text style={styles.patientHeaderEyebrow}>THEO DÕI SỨC KHỎE</Text>
-            <Text style={styles.patientHeaderTitle}>Đợt tổn thương</Text>
+            <Text style={styles.patientHeaderTitle}>Theo dõi tổn thương</Text>
             <Text style={styles.patientHeaderText}>
               Ghi lại thời điểm và diễn biến để bạn dễ xem lại trong các lần
               khám.
@@ -508,7 +517,7 @@ export function LesionEpisodeScreen({
         ) : (
           <>
             <Text style={styles.eyebrow}>THEO DÕI SỨC KHỎE</Text>
-            <Text style={styles.title}>Đợt tổn thương</Text>
+            <Text style={styles.title}>Theo dõi tổn thương</Text>
             <Text style={styles.body}>
               Các ghi nhận của bệnh án #{medicalRecordId}.
             </Text>
@@ -539,8 +548,12 @@ export function LesionEpisodeScreen({
                   accessibilityState={{ selected }}
                   key={value}
                   onPress={() => {
-                    setSelectedRecordId(value);
-                    setSelectedEpisode(null);
+                    setRecordSelectedByUser(true);
+                    if (value !== selectedRecordId) {
+                      setSelectedRecordId(value);
+                      setSelectedEpisode(null);
+                      setEpisodes([]);
+                    }
                     if (creating) updateDraft("medicalRecordId", value);
                   }}
                   style={[styles.choice, selected && styles.choiceSelected]}
@@ -563,6 +576,41 @@ export function LesionEpisodeScreen({
             })}
             {!historyLoading && !historyError && records.length === 0 ? (
               <Text style={styles.muted}>Bạn chưa có bệnh án để theo dõi.</Text>
+            ) : null}
+            {recordSelectedByUser && selectedRecord ? (
+              <View style={styles.selectedRecord}>
+                <Text style={styles.sectionTitle}>Bệnh án #{selectedRecordId} đã chọn</Text>
+                <Text style={styles.body}>
+                  Ngày tạo: {dateLabel(selectedRecord.created_at)} ·{" "}
+                  {selectedRecord.status === "pending"
+                    ? "Chờ khám"
+                    : selectedRecord.status === "in_progress"
+                      ? "Đang khám"
+                      : "Đã hoàn tất"}
+                </Text>
+                {selectedRecord.instructions ? (
+                  <Text style={styles.body}>Dặn dò: {selectedRecord.instructions}</Text>
+                ) : null}
+                <Text accessibilityLiveRegion="polite" style={styles.body}>
+                  {loading
+                    ? "Đang tải ghi nhận tổn thương…"
+                    : error
+                      ? "Chưa tải được ghi nhận tổn thương."
+                      : episodes.length > 0
+                        ? String(episodes.length) + " ghi nhận tổn thương ở bệnh án này. Xem lịch sử bên dưới."
+                        : "Bệnh án này chưa có ghi nhận hoặc ảnh tổn thương."}
+                </Text>
+                {selectedRecord.followup_active === false ? (
+                  <Text style={styles.muted}>Bệnh án đã ngừng theo dõi, chỉ xem dữ liệu cũ.</Text>
+                ) : null}
+                <ActionButton
+                  label="Xem bệnh án chi tiết"
+                  onPress={() => router.push({
+                    pathname: "/medical-records/[id]",
+                    params: { id: selectedRecordId },
+                  })}
+                />
+              </View>
             ) : null}
           </View>
         ) : null}
@@ -650,12 +698,12 @@ export function LesionEpisodeScreen({
               <Text style={styles.timelineDate}>
                 {dateLabel(episode.occurred_at)}
               </Text>
-              <Text style={styles.episodeTitle}>{episode.name}</Text>
+              <Text style={styles.episodeTitle}>{displayEpisodeName(episode.name)}</Text>
               <Text style={styles.muted}>
                 Bệnh án #{episode.medical_record_id}
               </Text>
               <ActionButton
-                label="Xem chi tiết ghi nhận"
+                label={patientView ? "Xem chi tiết và thêm ảnh" : "Xem chi tiết ghi nhận"}
                 onPress={() => void openDetails(episode)}
               />
             </View>
@@ -669,7 +717,7 @@ export function LesionEpisodeScreen({
         ) : null}
         {selectedEpisode ? (
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>{selectedEpisode.name}</Text>
+            <Text style={styles.sectionTitle}>{displayEpisodeName(selectedEpisode.name)}</Text>
             <Text style={styles.label}>NGÀY XUẤT HIỆN</Text>
             <Text style={styles.body}>
               {dateLabel(selectedEpisode.occurred_at)}
@@ -1053,6 +1101,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
+  },
+  selectedRecord: {
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: appColors.primary,
+    backgroundColor: appColors.primarySoft,
   },
   episodeCard: {
     flex: 1,

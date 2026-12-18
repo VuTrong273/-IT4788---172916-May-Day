@@ -6,6 +6,8 @@ import { router } from "expo-router";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -324,6 +326,7 @@ export default function ProfileScreen() {
       style={[styles.safeArea, patientAccount && styles.patientSafeArea]}
       edges={["bottom"]}
     >
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={[
           styles.container,
@@ -746,6 +749,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

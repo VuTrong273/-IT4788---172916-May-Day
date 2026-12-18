@@ -139,7 +139,26 @@ export function RecordDetailPage() {
           </div>
           <div className="record-identity__meta">
             <StatusBadge status={record.status} />
-            <span><Icon name="user" size={14} />{record.assigned_doctor_id ? `Bác sĩ phụ trách · #${record.assigned_doctor_id}` : "Chưa phân công bác sĩ"}</span>
+            <span className="record-identity__assignee"><Icon name="user" size={14} />{record.assigned_doctor_id ? `Bác sĩ phụ trách · #${record.assigned_doctor_id}` : "Chưa phân công bác sĩ"}</span>
+            {canAccept ? (
+              <div className="record-accept">
+                {confirm ? (
+                  <>
+                    <span>Xác nhận tiếp nhận bệnh án #{id}?</span>
+                    <Button size="small" onClick={() => void accept()} disabled={saving}>
+                      {saving ? "Đang xử lý…" : "Xác nhận"}
+                    </Button>
+                    <Button size="small" variant="quiet" onClick={() => setConfirm(false)} disabled={saving}>
+                      Hủy
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="small" onClick={() => setConfirm(true)}>
+                    Tiếp nhận bệnh án
+                  </Button>
+                )}
+              </div>
+            ) : null}
           </div>
         </section>
         <div className="detail-grid">
@@ -299,38 +318,6 @@ export function RecordDetailPage() {
                 <li className={record.completed_at ? "is-done" : ""}><span><Icon name={record.completed_at ? "check" : "clock"} size={12} /></span><div><strong>Hoàn tất khám</strong><small>{record.completed_at ? formatDate(record.completed_at) : "Chờ hoàn tất phiếu khám"}</small></div></li>
               </ol>
             </Panel>
-            {canAccept ? (
-              <Panel title="Hành động" className="accept-panel">
-                <p>
-                  Tiếp nhận hồ sơ sẽ giao bệnh án này cho bạn và chuyển trạng
-                  thái sang đang khám.
-                </p>
-                {confirm ? (
-                  <div className="confirm-box">
-                    <strong>Xác nhận tiếp nhận hồ sơ #{id}?</strong>
-                    <div>
-                      <Button onClick={() => void accept()} disabled={saving}>
-                        {saving ? "Đang xử lý…" : "Xác nhận"}
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        onClick={() => setConfirm(false)}
-                        disabled={saving}
-                      >
-                        Hủy
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    icon={<Icon name="check" size={17} />}
-                    onClick={() => setConfirm(true)}
-                  >
-                    Tiếp nhận bệnh án
-                  </Button>
-                )}
-              </Panel>
-            ) : null}
           </aside>
         </div>
         </>

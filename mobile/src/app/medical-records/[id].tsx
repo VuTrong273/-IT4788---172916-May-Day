@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -130,7 +132,8 @@ export default function MedicalRecordDetailScreen() {
   const [expandedSectionId, setExpandedSectionId] = useState<number | null>(
     null,
   );
-  const [sectionMapExpanded, setSectionMapExpanded] = useState(true);
+  const [sectionMapExpanded, setSectionMapExpanded] = useState(false);
+  const [recordDetailsExpanded, setRecordDetailsExpanded] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [loading, setLoading] = useState(true);
   const [answersLoading, setAnswersLoading] = useState(true);
@@ -662,6 +665,7 @@ export default function MedicalRecordDetailScreen() {
       style={[styles.safeArea, role === "patient" && styles.patientSafeArea]}
       edges={["bottom"]}
     >
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -693,7 +697,7 @@ export default function MedicalRecordDetailScreen() {
           </Text>
           {role === "patient" ? (
             <Text style={styles.patientHeaderText}>
-              Xem thông tin và điền tiếp từng mục trong hồ sơ của bạn.
+              Điền tiếp hoặc xem lại câu trả lời của bạn.
             </Text>
           ) : null}
         </View>
@@ -719,251 +723,22 @@ export default function MedicalRecordDetailScreen() {
 
         {!loading && record ? (
           <>
-            <View style={styles.card}>
-              <Text style={styles.label}>BỆNH NHÂN</Text>
-              <Text style={styles.value}>
-                {summary?.patient_name || `Bệnh nhân #${record.patient_id}`}
-              </Text>
-              {summaryError ? (
-                <Text style={styles.help}>
-                  Không tải được tóm tắt: {summaryError}
-                </Text>
-              ) : null}
-              <Text style={styles.secondary}>
-                Mã bệnh nhân: {record.patient_id}
-              </Text>
-              <View style={styles.divider} />
-              <Text style={styles.label}>TRẠNG THÁI</Text>
-              <Text style={styles.value}>{statusLabel(record.status)}</Text>
-              <View style={styles.divider} />
-              <Text style={styles.label}>MẪU PHIẾU</Text>
-              <Text style={styles.value}>
-                {template?.name ?? record.template_id}
-              </Text>
-              <Text style={styles.secondary}>
-                Tạo lúc {dateLabel(record.created_at)}
-              </Text>
-              <Text style={styles.secondary}>
-                Theo dõi tại nhà:{" "}
-                {record.followup_active === false ? "Đã dừng" : "Đang mở"}
-              </Text>
-              {isAssignedDoctor &&
-              canAccess(session, "PUT", `/medical_records/${id}`) ? (
-                <ActionButton
-                  label={
-                    record.followup_active === false
-                      ? "Mở lại theo dõi tại nhà"
-                      : "Dừng theo dõi tại nhà"
-                  }
-                  onPress={() => void toggleFollowup()}
-                  disabled={savingAction}
-                />
-              ) : null}
-              {record.completed_at ? (
-                <Text style={styles.secondary}>
-                  Hoàn tất lúc {dateLabel(record.completed_at)}
-                </Text>
-              ) : null}
-              {record.instructions ? (
-                <Text style={styles.secondary}>
-                  Lời dặn: {record.instructions}
-                </Text>
-              ) : null}
-            </View>
-
-            {canViewImages ? (
-              <RecordImageLibrary
-                canDelete={
-                  role === "admin" || role === "doctor" || role === "patient"
-                }
-                canUpload={!!canEditImages}
-                onChanged={() => setImageRefreshToken((value) => value + 1)}
-                patientId={record.patient_id}
-                recordId={record.medical_record_id}
-                refreshToken={imageRefreshToken}
-                session={session}
-              />
-            ) : null}
-
-            {canReadClinical ? (
-              <ClinicalRecordPanel
-                canWrite={!!isAssignedDoctor && record.status === "in_progress"}
-                recordId={record.medical_record_id}
-                session={session}
-              />
-            ) : null}
-
-            {isAssignedDoctor &&
-            canAccess(
-              session,
-              "GET",
-              `/uas7-scores/patient/${record.patient_id}`,
-            ) &&
-            ["in_progress", "completed"].includes(record.status) ? (
-              <View style={styles.actionCard}>
-                <Text style={styles.actionTitle}>Theo dõi UAS7</Text>
-                <Text style={styles.secondary}>
-                  Chỉ mở dữ liệu bệnh nhân trong bệnh án đang được phân công;
-                  máy chủ sẽ xác nhận quyền truy cập.
-                </Text>
-                <ActionButton
-                  label="Xem điểm UAS7"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/feature/[slug]",
-                      params: {
-                        slug: "uas7",
-                        patientId: String(record.patient_id),
-                      },
-                    })
-                  }
-                />
-              </View>
-            ) : null}
-
-            {(isPatientOwner || isAssignedDoctor || role === "admin") &&
-            canAccess(
-              session,
-              "GET",
-              `/lesion-episodes/record/${record.medical_record_id}`,
-            ) ? (
-              <View style={styles.actionCard}>
-                <Text style={styles.actionTitle}>Theo dõi tổn thương</Text>
-                <Text style={styles.secondary}>
-                  {isPatientOwner
-                    ? "Xem các ghi nhận gắn với bệnh án này."
-                    : "Chỉ xem dữ liệu do máy chủ cho phép; không chỉnh sửa từ tài khoản nhân viên."}
-                </Text>
-                <ActionButton
-                  label="Mở đợt tổn thương"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/feature/[slug]",
-                      params: {
-                        slug: "lesion-tracking",
-                        medicalRecordId: String(record.medical_record_id),
-                      },
-                    })
-                  }
-                />
-              </View>
-            ) : null}
-
-            {canAccept ? (
-              <View style={styles.actionCard}>
-                <Text style={styles.actionTitle}>Tiếp nhận bệnh án</Text>
-                <Text style={styles.secondary}>
-                  Bệnh án sẽ được gán cho bác sĩ đang đăng nhập nếu máy chủ xác
-                  nhận.
-                </Text>
-                {confirming === "accept" ? (
-                  <>
-                    <Text style={styles.confirmText}>
-                      Xác nhận tiếp nhận bệnh án #{record.medical_record_id}?
-                    </Text>
-                    <ActionButton
-                      label={
-                        savingAction ? "Đang xử lý..." : "Xác nhận tiếp nhận"
-                      }
-                      disabled={savingAction}
-                      onPress={() => void runAction()}
-                    />
-                    <TextButton
-                      label="Hủy"
-                      onPress={() => setConfirming(null)}
-                    />
-                  </>
-                ) : (
-                  <ActionButton
-                    label="Tiếp nhận"
-                    onPress={() => setConfirming("accept")}
-                  />
-                )}
-              </View>
-            ) : null}
-
-            {canComplete ? (
-              <View style={styles.actionCard}>
-                <Text style={styles.actionTitle}>Hoàn tất bệnh án</Text>
-                <Text style={styles.secondary}>
-                  Chỉ bác sĩ được phân công mới có thể hoàn tất bệnh án đang
-                  khám.
-                </Text>
-                <TextInput
-                  accessibilityLabel="Lời dặn hoặc kết luận của bác sĩ"
-                  multiline
-                  onChangeText={setInstructions}
-                  placeholder="Lời dặn hoặc kết luận (không bắt buộc)"
-                  style={[styles.answerInput, styles.multiline]}
-                  value={instructions}
-                />
-                {confirming === "complete" ? (
-                  <>
-                    <Text style={styles.confirmText}>
-                      Xác nhận chuyển bệnh án sang trạng thái đã hoàn tất?
-                    </Text>
-                    <ActionButton
-                      label={
-                        savingAction ? "Đang xử lý..." : "Xác nhận hoàn tất"
-                      }
-                      disabled={savingAction}
-                      onPress={() => void runAction()}
-                    />
-                    <TextButton
-                      label="Hủy"
-                      onPress={() => setConfirming(null)}
-                    />
-                  </>
-                ) : (
-                  <ActionButton
-                    label="Hoàn tất bệnh án"
-                    onPress={() => setConfirming("complete")}
-                  />
-                )}
-              </View>
-            ) : null}
-
-            {canDelete ? (
-              <View style={styles.actionCard}>
-                <Text style={styles.actionTitle}>Xóa bệnh án</Text>
-                <Text style={styles.secondary}>
-                  Thao tác này có thể xóa các dữ liệu liên quan theo quy tắc của
-                  máy chủ.
-                </Text>
-                {confirming === "delete" ? (
-                  <>
-                    <Text style={styles.confirmText}>
-                      Xác nhận xóa bệnh án #{record.medical_record_id}? Chỉ xóa
-                      khi máy chủ trả thành công.
-                    </Text>
-                    <ActionButton
-                      label={savingAction ? "Đang xóa..." : "Xác nhận xóa"}
-                      disabled={savingAction}
-                      destructive
-                      onPress={() => void runAction()}
-                    />
-                    <TextButton
-                      label="Hủy"
-                      onPress={() => setConfirming(null)}
-                    />
-                  </>
-                ) : (
-                  <ActionButton
-                    label="Xóa bệnh án"
-                    destructive
-                    onPress={() => setConfirming("delete")}
-                  />
-                )}
-              </View>
-            ) : null}
-
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Câu trả lời</Text>
               <Text style={styles.secondary}>
                 {isPatientOwner
-                  ? "Chọn một mục trong sơ đồ bệnh án để xem và điền câu trả lời."
+                  ? "Chọn mục cần điền hoặc tiếp tục từng bước."
                   : "Dữ liệu hiển thị theo mẫu phiếu hiện hành."}
               </Text>
+              {isPatientOwner && record.status !== 'completed' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/record-form', params: { id: String(id) } })}
+                  style={styles.sectionNavButton}
+                >
+                  <Text style={styles.sectionNavText}>Điền thông tin từng bước →</Text>
+                </Pressable>
+              ) : null}
             </View>
             {answersLoading ? (
               <ActivityIndicator
@@ -1182,9 +957,285 @@ export default function MedicalRecordDetailScreen() {
                 Bệnh án đã hoàn tất và chỉ xem được.
               </Text>
             ) : null}
+            {isPatientOwner && canViewImages ? (
+              <RecordImageLibrary
+                canDelete={false}
+                canUpload={!!canEditImages}
+                compact
+                onChanged={() => setImageRefreshToken((value) => value + 1)}
+                patientId={record.patient_id}
+                recordId={record.medical_record_id}
+                refreshToken={imageRefreshToken}
+                session={session}
+              />
+            ) : null}
+            {isPatientOwner ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: recordDetailsExpanded }}
+                onPress={() => setRecordDetailsExpanded((current) => !current)}
+                style={styles.detailsToggle}
+              >
+                <Text style={styles.detailsToggleText}>
+                  {recordDetailsExpanded
+                    ? "Thu gọn thông tin bệnh án"
+                    : "Xem thông tin và thao tác khác"}
+                </Text>
+                <Text style={styles.detailsToggleIcon}>
+                  {recordDetailsExpanded ? "⌃" : "⌄"}
+                </Text>
+              </Pressable>
+            ) : null}
+            {(!isPatientOwner || recordDetailsExpanded) ? (
+              <>
+            <View style={styles.card}>
+              {!isPatientOwner ? (
+                <>
+              <Text style={styles.label}>BỆNH NHÂN</Text>
+              <Text style={styles.value}>
+                {summary?.patient_name || `Bệnh nhân #${record.patient_id}`}
+              </Text>
+              {summaryError ? (
+                <Text style={styles.help}>
+                  Không tải được tóm tắt: {summaryError}
+                </Text>
+              ) : null}
+              <Text style={styles.secondary}>
+                Mã bệnh nhân: {record.patient_id}
+              </Text>
+              <View style={styles.divider} />
+                </>
+              ) : null}
+              <Text style={styles.label}>TRẠNG THÁI</Text>
+              <Text style={styles.value}>{statusLabel(record.status)}</Text>
+              <View style={styles.divider} />
+              <Text style={styles.label}>MẪU PHIẾU</Text>
+              <Text style={styles.value}>
+                {template?.name ?? record.template_id}
+              </Text>
+              <Text style={styles.secondary}>
+                Tạo lúc {dateLabel(record.created_at)}
+              </Text>
+              <Text style={styles.secondary}>
+                Theo dõi tại nhà:{" "}
+                {record.followup_active === false ? "Đã dừng" : "Đang mở"}
+              </Text>
+              {isAssignedDoctor &&
+              canAccess(session, "PUT", `/medical_records/${id}`) ? (
+                <ActionButton
+                  label={
+                    record.followup_active === false
+                      ? "Mở lại theo dõi tại nhà"
+                      : "Dừng theo dõi tại nhà"
+                  }
+                  onPress={() => void toggleFollowup()}
+                  disabled={savingAction}
+                />
+              ) : null}
+              {record.completed_at ? (
+                <Text style={styles.secondary}>
+                  Hoàn tất lúc {dateLabel(record.completed_at)}
+                </Text>
+              ) : null}
+              {record.instructions ? (
+                <Text style={styles.secondary}>
+                  Lời dặn: {record.instructions}
+                </Text>
+              ) : null}
+            </View>
+
+            {!isPatientOwner && canViewImages ? (
+              <RecordImageLibrary
+                canDelete={
+                  role === "admin" || role === "doctor" || role === "patient"
+                }
+                canUpload={!!canEditImages}
+                onChanged={() => setImageRefreshToken((value) => value + 1)}
+                patientId={record.patient_id}
+                recordId={record.medical_record_id}
+                refreshToken={imageRefreshToken}
+                session={session}
+              />
+            ) : null}
+
+            {canReadClinical ? (
+              <ClinicalRecordPanel
+                canWrite={!!isAssignedDoctor && record.status === "in_progress"}
+                recordId={record.medical_record_id}
+                session={session}
+              />
+            ) : null}
+
+            {isAssignedDoctor &&
+            canAccess(
+              session,
+              "GET",
+              `/uas7-scores/patient/${record.patient_id}`,
+            ) &&
+            ["in_progress", "completed"].includes(record.status) ? (
+              <View style={styles.actionCard}>
+                <Text style={styles.actionTitle}>Theo dõi UAS7</Text>
+                <Text style={styles.secondary}>
+                  Chỉ mở dữ liệu bệnh nhân trong bệnh án đang được phân công;
+                  máy chủ sẽ xác nhận quyền truy cập.
+                </Text>
+                <ActionButton
+                  label="Xem điểm UAS7"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/feature/[slug]",
+                      params: {
+                        slug: "uas7",
+                        patientId: String(record.patient_id),
+                      },
+                    })
+                  }
+                />
+              </View>
+            ) : null}
+
+            {(isPatientOwner || isAssignedDoctor || role === "admin") &&
+            canAccess(
+              session,
+              "GET",
+              `/lesion-episodes/record/${record.medical_record_id}`,
+            ) ? (
+              <View style={styles.actionCard}>
+                <Text style={styles.actionTitle}>Theo dõi tổn thương</Text>
+                <Text style={styles.secondary}>
+                  {isPatientOwner
+                    ? "Xem các ghi nhận gắn với bệnh án này."
+                    : "Chỉ xem dữ liệu do máy chủ cho phép; không chỉnh sửa từ tài khoản nhân viên."}
+                </Text>
+                <ActionButton
+                  label="Mở đợt tổn thương"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/feature/[slug]",
+                      params: {
+                        slug: "lesion-tracking",
+                        medicalRecordId: String(record.medical_record_id),
+                      },
+                    })
+                  }
+                />
+              </View>
+            ) : null}
+
+            {canAccept ? (
+              <View style={styles.actionCard}>
+                <Text style={styles.actionTitle}>Tiếp nhận bệnh án</Text>
+                <Text style={styles.secondary}>
+                  Bệnh án sẽ được gán cho bác sĩ đang đăng nhập nếu máy chủ xác
+                  nhận.
+                </Text>
+                {confirming === "accept" ? (
+                  <>
+                    <Text style={styles.confirmText}>
+                      Xác nhận tiếp nhận bệnh án #{record.medical_record_id}?
+                    </Text>
+                    <ActionButton
+                      label={
+                        savingAction ? "Đang xử lý..." : "Xác nhận tiếp nhận"
+                      }
+                      disabled={savingAction}
+                      onPress={() => void runAction()}
+                    />
+                    <TextButton
+                      label="Hủy"
+                      onPress={() => setConfirming(null)}
+                    />
+                  </>
+                ) : (
+                  <ActionButton
+                    label="Tiếp nhận"
+                    onPress={() => setConfirming("accept")}
+                  />
+                )}
+              </View>
+            ) : null}
+
+            {canComplete ? (
+              <View style={styles.actionCard}>
+                <Text style={styles.actionTitle}>Hoàn tất bệnh án</Text>
+                <Text style={styles.secondary}>
+                  Chỉ bác sĩ được phân công mới có thể hoàn tất bệnh án đang
+                  khám.
+                </Text>
+                <TextInput
+                  accessibilityLabel="Lời dặn hoặc kết luận của bác sĩ"
+                  multiline
+                  onChangeText={setInstructions}
+                  placeholder="Lời dặn hoặc kết luận (không bắt buộc)"
+                  style={[styles.answerInput, styles.multiline]}
+                  value={instructions}
+                />
+                {confirming === "complete" ? (
+                  <>
+                    <Text style={styles.confirmText}>
+                      Xác nhận chuyển bệnh án sang trạng thái đã hoàn tất?
+                    </Text>
+                    <ActionButton
+                      label={
+                        savingAction ? "Đang xử lý..." : "Xác nhận hoàn tất"
+                      }
+                      disabled={savingAction}
+                      onPress={() => void runAction()}
+                    />
+                    <TextButton
+                      label="Hủy"
+                      onPress={() => setConfirming(null)}
+                    />
+                  </>
+                ) : (
+                  <ActionButton
+                    label="Hoàn tất bệnh án"
+                    onPress={() => setConfirming("complete")}
+                  />
+                )}
+              </View>
+            ) : null}
+
+            {canDelete ? (
+              <View style={styles.actionCard}>
+                <Text style={styles.actionTitle}>Xóa bệnh án</Text>
+                <Text style={styles.secondary}>
+                  Thao tác này có thể xóa các dữ liệu liên quan theo quy tắc của
+                  máy chủ.
+                </Text>
+                {confirming === "delete" ? (
+                  <>
+                    <Text style={styles.confirmText}>
+                      Xác nhận xóa bệnh án #{record.medical_record_id}? Chỉ xóa
+                      khi máy chủ trả thành công.
+                    </Text>
+                    <ActionButton
+                      label={savingAction ? "Đang xóa..." : "Xác nhận xóa"}
+                      disabled={savingAction}
+                      destructive
+                      onPress={() => void runAction()}
+                    />
+                    <TextButton
+                      label="Hủy"
+                      onPress={() => setConfirming(null)}
+                    />
+                  </>
+                ) : (
+                  <ActionButton
+                    label="Xóa bệnh án"
+                    destructive
+                    onPress={() => setConfirming("delete")}
+                  />
+                )}
+              </View>
+            ) : null}
+              </>
+            ) : null}
+
           </>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -1246,16 +1297,16 @@ const styles = StyleSheet.create({
     paddingTop: 30,
     paddingBottom: 42,
   },
-  patientHeader: { padding: 22, borderRadius: 22, backgroundColor: "#A62F3D" },
+  patientHeader: { padding: 18, borderRadius: 20, backgroundColor: "#A62F3D" },
   patientHeaderEyebrow: { color: "#8BE1D6" },
   patientHeaderTitle: {
-    marginTop: 22,
+    marginTop: 8,
     color: "#FFFFFF",
     fontSize: 27,
     lineHeight: 35,
   },
   patientHeaderText: {
-    marginTop: 8,
+    marginTop: 5,
     color: "#CDDFDB",
     fontSize: 15,
     lineHeight: 23,
@@ -1342,7 +1393,29 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   cancelText: { color: appColors.primaryDark, fontSize: 14, fontWeight: "700" },
-  sectionHeader: { marginTop: 30, marginBottom: 12 },
+  sectionHeader: { marginTop: 18, marginBottom: 10 },
+  detailsToggle: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 22,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: appColors.border,
+    borderRadius: 14,
+    backgroundColor: appColors.surface,
+  },
+  detailsToggleText: {
+    color: appColors.primaryDark,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  detailsToggleIcon: {
+    color: appColors.primaryDark,
+    fontSize: 22,
+    fontWeight: "700",
+  },
   sectionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "800" },
   sectionMap: {
     marginTop: 8,

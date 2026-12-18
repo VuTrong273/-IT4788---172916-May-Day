@@ -54,11 +54,11 @@ export default function RecordsScreen() {
               Khai báo từng bước, dễ theo dõi.
             </Text>
             <Text style={styles.introText}>
-              Hồ sơ mới sẽ được lưu cùng các lần khám trước của bạn.
+              Khai báo theo từng bước rồi lưu hồ sơ mới cùng các lần khám trước.
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push("/feature/create-medical-record")}
+              onPress={() => router.push('/first-intake')}
               style={({ pressed }) => [
                 styles.primaryButton,
                 pressed && styles.pressed,

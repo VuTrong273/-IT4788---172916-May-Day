@@ -39,7 +39,7 @@ export function AuthLayout({
       <Stack.Screen options={{ headerShown: false }} />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={styles.keyboardView}
       >
         <View style={styles.authRoot}>

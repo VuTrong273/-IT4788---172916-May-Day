@@ -59,9 +59,12 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ title: 'Đăng nhập' }} />
-        <Stack.Screen name="teacher" options={{ title: 'Backend thầy' }} />
         <Stack.Screen name="signup" options={{ headerShown: false }} />
         <Stack.Screen name="red-flag" options={{ headerShown: false }} />
+        <Stack.Screen name="identify" options={{ headerShown: false }} />
+        <Stack.Screen name="administrative-info" options={{ headerShown: false }} />
+        <Stack.Screen name="first-intake" options={{ headerShown: false }} />
+        <Stack.Screen name="record-form" options={{ headerShown: false }} />
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
         <Stack.Screen name="dashboard" options={{ headerShown: false }} />
         <Stack.Screen name="medical-records/[id]" options={{ title: 'Chi tiết bệnh án' }} />

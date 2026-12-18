@@ -807,7 +807,7 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
       <PageHeader
         eyebrow="CHĂM SÓC VÀ ĐIỀU TRỊ"
         title={mode === "labs" ? "Xét nghiệm" : "Đơn thuốc"}
-        description={
+        description={hasSelectedRecord ? undefined :
           mode === "labs"
             ? "Quản lý chỉ định, theo dõi và cập nhật kết quả xét nghiệm theo bệnh án."
             : "Tra cứu và quản lý đơn thuốc theo từng bệnh án."

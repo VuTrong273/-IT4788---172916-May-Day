@@ -213,10 +213,7 @@ function PatientHome({
           accessibilityRole="button"
           accessibilityLabel={`Tạo bệnh án. ${createFeature.description}`}
           onPress={() =>
-            router.push({
-              pathname: "/feature/[slug]",
-              params: { slug: createFeature.slug },
-            })
+            router.push('/first-intake')
           }
           style={({ pressed }) => [
             styles.patientHero,
@@ -229,7 +226,7 @@ function PatientHome({
           </View>
           <Text style={styles.patientHeroTitle}>Tạo bệnh án mới</Text>
           <Text style={styles.patientHeroDescription}>
-            Trả lời câu hỏi ban đầu và tiếp tục điền hồ sơ theo từng phần.
+            Khai báo tổn thương, ảnh, thời gian triệu chứng và yếu tố nghi ngờ để tạo bệnh án.
           </Text>
           <View style={styles.patientHeroAction}>
             <Text style={styles.patientHeroActionText}>Bắt đầu khai báo</Text>

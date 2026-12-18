@@ -53,6 +53,7 @@ export default function FeatureScreen() {
     return <MedicalRecordList session={session} />;
   }
   if (isAllowed && slug === 'create-medical-record') {
+    if (role === 'patient') return <Redirect href="/first-intake" />;
     return <CreateMedicalRecord session={session} />;
   }
   if (isAllowed && slug === 'my-medical-records') {
