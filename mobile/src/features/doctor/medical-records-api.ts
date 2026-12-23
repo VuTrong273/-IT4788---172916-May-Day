@@ -21,6 +21,7 @@ export type MedicalRecordListItem = {
 };
 
 export type MedicalRecord = MedicalRecordListItem & {
+  assigned_doctor_name?: string | null;
   followup_active?: boolean;
   created_by: number | null;
   instructions: string | null;
@@ -41,12 +42,21 @@ export type MedicalRecordSummary = {
 };
 
 export type PatientHistoryItem = {
+  assigned_doctor_id?: number | null;
+  assigned_doctor_name?: string | null;
   followup_active?: boolean;
   medical_record_id: number;
   status: MedicalRecordStatus;
   instructions: string | null;
   created_at: string;
 };
+
+export function receivingDoctorLabel(record: PatientHistoryItem) {
+  const name = record.assigned_doctor_name?.trim();
+  if (name) return `Bác sĩ tiếp nhận: ${name}`;
+  if (record.status === 'pending' && !record.assigned_doctor_id) return 'Chưa có bác sĩ tiếp nhận';
+  return 'Chưa có thông tin bác sĩ tiếp nhận';
+}
 
 export type ClassificationQuestion = {
   question_id: string;

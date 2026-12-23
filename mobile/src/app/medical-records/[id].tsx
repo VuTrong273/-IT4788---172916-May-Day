@@ -22,6 +22,7 @@ import {
 } from "@/features/records/record-image-workflows";
 import {
   medicalRecordsApi,
+  receivingDoctorLabel,
   type AnswerInput,
   type MedicalRecord,
   type MedicalRecordAnswer,
@@ -697,7 +698,9 @@ export default function MedicalRecordDetailScreen() {
           </Text>
           {role === "patient" ? (
             <Text style={styles.patientHeaderText}>
-              Điền tiếp hoặc xem lại câu trả lời của bạn.
+              {record && isPatientOwner
+                ? `${dateLabel(record.created_at)} · ${statusLabel(record.status)}\n${receivingDoctorLabel(record)}`
+                : "Điền tiếp hoặc xem lại câu trả lời của bạn."}
             </Text>
           ) : null}
         </View>
