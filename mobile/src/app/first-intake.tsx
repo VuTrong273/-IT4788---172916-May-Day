@@ -9,6 +9,7 @@ import { medicalRecordsApi, type AnswerInput, type MedicalRecordTemplate } from 
 import { imageAttachmentsApi, validateImageSelection, type ImageAttachment } from '@/features/records/image-attachments-api';
 import { appendImage } from '@/features/records/record-image-workflows';
 import { useCenteredKeyboardScroll } from '@/hooks/use-centered-keyboard-scroll';
+import { PhotoPreview } from '@/features/records/photo-preview';
 
 type Step = 'lesion' | 'photo' | 'duration' | 'compare' | 'triggers' | 'result';
 type Lesion = 'hives' | 'swelling' | 'both';
@@ -64,6 +65,13 @@ export default function FirstIntakeScreen() {
   const [step, setStep] = useState<Step>('lesion');
   const [lesion, setLesion] = useState<Lesion | null>(null);
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+  function removePhoto(index: number) {
+    setPreviewIndex(null);
+    setPhotos(current => current.filter((_, i) => i !== index));
+    setError('');
+  }
   const [duration, setDuration] = useState<Duration | null>(null);
   const [appearance, setAppearance] = useState<string | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -195,6 +203,20 @@ export default function FirstIntakeScreen() {
     router.replace({ pathname: '/record-form', params: { id: String(recordId) } });
   }
 
+  function goBack() {
+    if (stepIndex > 0) {
+      setError('');
+      setStep(steps[stepIndex - 1]);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    } else if (first === '1') {
+      router.replace('/administrative-info');
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/home');
+    }
+  }
+
   async function continueStep() {
     if (step === 'lesion' && !lesion) { setError('Vui lòng chọn loại tổn thương.'); return; }
     if (step === 'duration' && (!duration || !appearance)) { setError('Vui lòng chọn thời gian triệu chứng.'); return; }
@@ -234,7 +256,16 @@ export default function FirstIntakeScreen() {
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => void choosePhoto('library')} style={s.outlineButton}><Text style={s.outlineText}>Chọn từ thư viện ảnh</Text></Pressable>
               <View style={s.photoRow}>
-                {photos.map((asset, index) => <Image key={`${asset.uri}-${index}`} source={{ uri: asset.uri }} style={s.photoThumb} />)}
+                {photos.map((asset, index) => (
+                  <View key={`${asset.uri}-${index}`}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Xem ảnh ${index + 1}`} onPress={() => setPreviewIndex(index)}>
+                      <Image source={{ uri: asset.uri }} style={s.photoThumb} />
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Xóa ảnh ${index + 1}`} hitSlop={5} onPress={() => removePhoto(index)} style={s.removePhoto}>
+                      <Text style={s.removeText}>×</Text>
+                    </Pressable>
+                  </View>
+                ))}
                 <Pressable accessibilityRole="button" onPress={() => void choosePhoto('library')} style={s.addPhoto}><Text style={s.addPhotoText}>＋</Text></Pressable>
               </View>
             </>
@@ -260,7 +291,14 @@ export default function FirstIntakeScreen() {
               <Text style={s.title}>So sánh với ảnh lần trước của bạn</Text>
               <View style={s.compareRow}>
                 <View style={s.compareHalf}><Text style={s.compareCaption}>Ảnh trước</Text><View style={s.emptyPrevious}><Text style={s.placeholderText}>Chưa có ảnh trước</Text></View></View>
-                <View style={s.compareHalf}><Text style={s.compareCaption}>Hôm nay</Text>{photos[0] ? <Image source={{ uri: photos[0].uri }} style={s.compareImage} /> : <View style={s.emptyCurrent}><Text style={s.placeholderText}>Chưa thêm ảnh</Text></View>}</View>
+                <View style={s.compareHalf}>
+                  <Text style={s.compareCaption}>Hôm nay</Text>
+                  {photos[0] ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Xem ảnh hôm nay" onPress={() => setPreviewIndex(0)}>
+                      <Image source={{ uri: photos[0].uri }} style={s.compareImage} />
+                    </Pressable>
+                  ) : <View style={s.emptyCurrent}><Text style={s.placeholderText}>Chưa thêm ảnh</Text></View>}
+                </View>
               </View>
               <View style={s.comparePrompt}><Text style={s.noteText}>Bạn thấy tổn thương hôm nay so với lần trước thế nào?</Text></View>
               <Option value="Đỡ hơn" selected={comparison === 'better'} onPress={() => setComparison('better')} />
@@ -322,8 +360,16 @@ export default function FirstIntakeScreen() {
               <Text style={s.buttonText}>{saving ? 'Đang tạo bệnh án...' : step === 'result' ? 'Tạo bệnh án' : 'Tiếp tục'}</Text>
             </Pressable>
           )}
+          {!recordCreated && (
+            <Pressable accessibilityRole="button" disabled={saving} onPress={goBack} style={[s.button, s.backButton]}>
+              <Text style={[s.buttonText, s.backButtonText]}>Quay lại</Text>
+            </Pressable>
+          )}
         </View>
       </KeyboardAvoidingView>
+      {previewIndex !== null && photos[previewIndex] && (
+        <PhotoPreview photo={photos[previewIndex]} onClose={() => setPreviewIndex(null)} />
+      )}
     </SafeAreaView>
   );
 }
@@ -367,6 +413,12 @@ const s = StyleSheet.create({
   outlineText: { color: '#172528', fontSize: 14, fontFamily: 'BeVietnamPro_600SemiBold' },
   photoRow: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
   photoThumb: { width: 64, height: 64, borderRadius: 7 },
+  removePhoto: {
+    position: 'absolute', top: 2, right: 2, width: 22, height: 22, borderRadius: 11,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15, 23, 26, 0.78)',
+    borderWidth: 1, borderColor: '#FFFFFF',
+  },
+  removeText: { color: '#FFFFFF', fontSize: 18, lineHeight: 20, fontWeight: '600', includeFontPadding: false },
   addPhoto: { width: 64, height: 64, borderRadius: 7, borderWidth: 1, borderStyle: 'dashed', borderColor: '#D8E1E1', alignItems: 'center', justifyContent: 'center' },
   addPhotoText: { fontSize: 25, color: '#183338' },
   durationRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
@@ -411,6 +463,8 @@ const s = StyleSheet.create({
   button: { height: 55, borderRadius: 12, backgroundColor: teal, alignItems: 'center', justifyContent: 'center' },
   dangerButton: { backgroundColor: '#C83D2E' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
+  backButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: teal },
+  backButtonText: { color: teal },
   secondaryAction: { minHeight: 36, alignItems: 'center', justifyContent: 'center', marginTop: 5 },
   secondaryActionText: { color: '#197D86', fontSize: 13, fontFamily: 'BeVietnamPro_500Medium' },
 });
