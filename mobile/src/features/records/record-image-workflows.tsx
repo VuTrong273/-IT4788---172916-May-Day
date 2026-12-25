@@ -13,6 +13,7 @@ import {
 import { appColors } from '@/constants/app-theme';
 import type { Session } from '@/features/auth/session';
 import { canAccess } from '@/features/auth/permissions';
+import { getDemoRole } from '@/features/navigation/feature-routes';
 import type { MedicalRecordAnswer, TemplateQuestion } from '@/features/doctor/medical-records-api';
 import { medicalRecordsApi } from '@/features/doctor/medical-records-api';
 import {
@@ -269,8 +270,15 @@ export function RecordImageLibrary({
     }
   }
 
-  async function deleteImage(id: string | number) {
-    if (!canDelete || deletingId) return;
+  function canDeleteImage(image: ImageAttachment) {
+    return canDelete &&
+      (getDemoRole(session.user) === 'admin' || Number(image.user_id) === session.user.user_id) &&
+      canAccess(session, 'DELETE', `/image-attachments/${image.id}`);
+  }
+
+  async function deleteImage(image: ImageAttachment) {
+    if (!canDeleteImage(image) || deletingId) return;
+    const { id } = image;
     const value = String(id);
     setDeletingId(value);
     setUploadError(null);
@@ -352,13 +360,13 @@ export function RecordImageLibrary({
             <Text style={styles.meta}>
               {image.file_type ?? 'Không rõ định dạng'}{image.question_id ? ` · Câu hỏi ${image.question_id}` : ''}
             </Text>
-            {canDelete && canAccess(session,'DELETE',`/image-attachments/${image.id}`) ? (
+            {canDeleteImage(image) ? (
               deleteConfirmId === String(image.id) ? (
                 <View style={styles.inlineActions}>
                   <TextButton
                     disabled={deletingId === String(image.id)}
                     label={deletingId === String(image.id) ? 'Đang xóa…' : 'Xác nhận xóa'}
-                    onPress={() => void deleteImage(image.id)}
+                    onPress={() => void deleteImage(image)}
                   />
                   <TextButton label="Hủy" onPress={() => setDeleteConfirmId(null)} />
                 </View>

@@ -1,6 +1,7 @@
 import { useAuth } from "@/features/auth/auth-context";
 import { useEffect, useState } from "react";
 import { Panel } from "@/components/ui/panel";
+import { RecordPhoto } from "./RecordPhoto";
 import { Button } from "@/components/ui/button";
 import { useApi, useData, message } from "@/features/operations/api";
 import type { MedicalRecordDetail } from "./medical-records-api";
@@ -282,16 +283,10 @@ function EpisodeDetails({ episode }: { episode: Episode }) {
                 "vi-VN",
               )}
             </figcaption>
-            <a
-              href={photo.attachment.file_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <img
-                alt={photo.attachment.file_name || "Ảnh tổn thương"}
-                src={photo.attachment.file_url}
-              />
-            </a>
+            <RecordPhoto
+              alt={photo.attachment.file_name || "Ảnh tổn thương"}
+              src={photo.attachment.file_url}
+            />
             <p>
               Ngứa {photo.itch_score ?? "—"}/10 · Đau {photo.pain_score ?? "—"}
               /10 · Rát {photo.burn_score ?? "—"}/10 · Số sẩn phù{" "}

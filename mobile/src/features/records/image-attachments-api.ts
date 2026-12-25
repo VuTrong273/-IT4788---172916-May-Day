@@ -7,6 +7,7 @@ import type { Session } from '@/features/auth/session';
 
 export type ImageAttachment = {
   id: string | number;
+  user_id?: string | number | null;
   medical_record_id?: string | number | null;
   question_id?: string | null;
   file_url?: string | null;

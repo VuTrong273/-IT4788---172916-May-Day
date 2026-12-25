@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Panel } from "@/components/ui/panel";
+import { RecordPhoto } from "./RecordPhoto";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/features/auth/auth-context";
@@ -503,12 +504,10 @@ function QuestionImages({
       ) : null}
       {images.map((image) => (
         <figure key={image.id}>
-          <a href={image.attachment.file_url} target="_blank" rel="noreferrer">
-            <img
-              src={image.attachment.file_url}
-              alt={image.attachment.file_name || question.question_text}
-            />
-          </a>
+          <RecordPhoto
+            src={image.attachment.file_url}
+            alt={image.attachment.file_name || question.question_text}
+          />
           {canEdit && can('DELETE', `/answer-images/${image.id}`) ? (
             confirm === image.id ? (
               <div>
