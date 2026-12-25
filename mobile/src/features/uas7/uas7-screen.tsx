@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
+import { Uas7Photos } from "./uas7-photos";
 import { appColors } from "@/constants/app-theme";
 import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
 import { getDemoRole } from "@/features/navigation/feature-routes";
@@ -62,7 +62,6 @@ function ScoreSelector({
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.scoreHint}>Chọn một mức điểm phù hợp</Text>
       <View accessibilityRole="radiogroup" style={styles.scoreOptions}>
         {scoreOptions.map((option) => (
           <Pressable
@@ -76,39 +75,14 @@ function ScoreSelector({
               value === option && styles.scoreOptionSelected,
             ]}
           >
-            <View
-              style={[
-                styles.scoreBadge,
-                value === option && styles.scoreBadgeSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.scoreOptionText,
-                  value === option && styles.scoreOptionTextSelected,
-                ]}
-              >
-                {option}
-              </Text>
-            </View>
             <Text
               style={[
-                styles.scoreChoiceLabel,
-                value === option && styles.scoreChoiceLabelSelected,
+                styles.scoreOptionText,
+                value === option && styles.activeText,
               ]}
             >
-              {option} điểm
+              {option}
             </Text>
-            <View
-              style={[
-                styles.scoreRadio,
-                value === option && styles.scoreRadioSelected,
-              ]}
-            >
-              {value === option ? (
-                <View style={styles.scoreRadioCenter} />
-              ) : null}
-            </View>
           </Pressable>
         ))}
       </View>
@@ -152,6 +126,8 @@ function RecordRow({ item }: { item: Uas7Score }) {
 // Shared by the authenticated route and the role-filtered feature destination.
 export function Uas7Screen() {
   const session = useAuthenticatedSession();
+  const [tab, setTab] = useState("Chấm điểm");
+  const [historyLimit, setHistoryLimit] = useState(7);
   const params = useLocalSearchParams<{
     patientId?: string | string[];
     patient_id?: string | string[];
@@ -407,8 +383,8 @@ export function Uas7Screen() {
     patient &&
     eligibility?.eligible === "true" &&
     hasEligibilityRecordId;
-  const alreadyScored =
-    scores?.some((item) => item.score_date === scoreDate) ?? false;
+  const selectedScore = scores?.find((item) => item.score_date === scoreDate);
+  const alreadyScored = !!selectedScore;
   const readOnly = !patient;
   const recentDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date();
@@ -432,19 +408,26 @@ export function Uas7Screen() {
         keyboardShouldPersistTaps="handled"
       >
         {patient ? (
-          <View style={styles.patientHeader}>
-            <Text style={styles.patientHeaderEyebrow}>NHẬT KÝ SỨC KHỎE</Text>
-            <Text style={styles.patientHeaderTitle}>Theo dõi UAS7</Text>
-            <Text style={styles.patientHeaderText}>
-              Ghi nhận triệu chứng mỗi ngày và xem tiến trình của bạn trong 7
-              ngày.
-            </Text>
-            <View style={styles.patientHeaderTag}>
-              <Text style={styles.patientHeaderTagText}>
-                ĐIỀN THEO NGÀY · XEM THEO TUẦN
-              </Text>
+          <>
+            <Text style={styles.title}>Theo dõi UAS7</Text>
+            <View accessibilityRole="tablist" style={styles.tabs}>
+              {["Chấm điểm", "Lịch sử", "Ảnh cũ"].map((label) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab === label }}
+                  onPress={() => setTab(label)}
+                  style={[styles.tab, tab === label && styles.activeTab]}
+                >
+                  <Text
+                    style={[styles.tabText, tab === label && styles.activeText]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-          </View>
+          </>
         ) : (
           <>
             <Text style={styles.eyebrow}>THEO DÕI / UAS7</Text>
@@ -456,384 +439,379 @@ export function Uas7Screen() {
           </>
         )}
 
-        {patient ? (
-          <View style={styles.recentCard}>
-            <Text style={styles.recentTitle}>7 ngày gần đây</Text>
-            <Text style={styles.recentHint}>
-              {historyLoading || historyError
-                ? "Lịch sử điểm đang được cập nhật."
-                : "Chọn ngày để ghi điểm; dấu ✓ cho biết ngày đã hoàn thành."}
-            </Text>
-            <View style={styles.recentDays}>
-              {recentDays.map((day) => (
-                <Pressable
-                  key={day.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${day.label} ngày ${displayDate(day.key)}, ${historyLoading || historyError ? "chưa tải trạng thái" : day.scored ? "đã ghi điểm" : "chưa ghi điểm"}`}
-                  accessibilityState={{ selected: scoreDate === day.key }}
-                  onPress={() => {
-                    setScoreDate(day.key);
-                    setValidationErrors((current) => ({
-                      ...current,
-                      scoreDate: undefined,
-                    }));
-                  }}
-                  style={[
-                    styles.recentDay,
-                    scoreDate === day.key && styles.recentDaySelected,
-                  ]}
-                >
-                  <Text
+        {patient && tab === "Ảnh cũ" ? (
+          <Uas7Photos key={session.user.user_id} session={session} />
+        ) : null}
+        {patient && tab === "Chấm điểm" ? (
+          <>
+            <View style={styles.recentCard}>
+              <Text style={styles.recentTitle}>7 ngày gần đây</Text>
+              <View style={styles.recentDays}>
+                {recentDays.map((day) => (
+                  <Pressable
+                    key={day.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${day.label} ngày ${displayDate(day.key)}, ${historyLoading || historyError ? "chưa tải trạng thái" : day.scored ? "đã ghi điểm" : "chưa ghi điểm"}`}
+                    accessibilityState={{ selected: scoreDate === day.key }}
+                    onPress={() => {
+                      setScoreDate(day.key);
+                      setValidationErrors((current) => ({
+                        ...current,
+                        scoreDate: undefined,
+                      }));
+                    }}
                     style={[
-                      styles.recentDayLabel,
-                      scoreDate === day.key && styles.recentDayTextSelected,
+                      styles.recentDay,
+                      scoreDate === day.key && styles.recentDaySelected,
                     ]}
                   >
-                    {day.label}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.recentDayNumber,
-                      scoreDate === day.key && styles.recentDayTextSelected,
-                    ]}
-                  >
-                    {day.day}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.recentDayState,
-                      scoreDate === day.key && styles.recentDayTextSelected,
-                    ]}
-                  >
-                    {historyLoading || historyError
-                      ? " "
-                      : day.scored
-                        ? "✓"
-                        : "·"}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {patient && eligibility?.eligible === "true" ? (
-          <View style={styles.infoPanel}>
-            <Text style={styles.panelTitle}>Nhắc chấm UAS7 lúc 20:00</Text>
-            <Text style={styles.mutedText}>
-              {reminderMode === "push"
-                ? "Push từ máy chủ đã bật."
-                : reminderMode === "local"
-                  ? "Lời nhắc cục bộ đã bật; push chưa đăng ký được."
-                  : "Nhắc mỗi ngày trên thiết bị này."}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={reminderBusy}
-              onPress={() => void toggleReminder()}
-            >
-              <Text style={styles.retryText}>
-                {reminderBusy
-                  ? "Đang cập nhật…"
-                  : reminderMode
-                    ? "Tắt lời nhắc"
-                    : "Bật lời nhắc"}
-              </Text>
-            </Pressable>
-            {reminderError ? (
-              <Text accessibilityRole="alert" style={styles.errorText}>
-                {reminderError}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {!hasPatientContext ? (
-          <View style={styles.infoPanel}>
-            <Text style={styles.panelTitle}>Thiếu ngữ cảnh bệnh nhân</Text>
-            <Text style={styles.mutedText}>
-              Mở màn hình này từ hồ sơ bệnh nhân được phép xem. Không gửi yêu
-              cầu tra cứu khi chưa có mã bệnh nhân.
-            </Text>
-          </View>
-        ) : null}
-
-        {patient ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Trạng thái theo dõi</Text>
-            {eligibilityLoading ? (
-              <ActivityIndicator
-                color={appColors.primary}
-                style={styles.loading}
-              />
-            ) : null}
-            {eligibilityError ? (
-              <ErrorPanel
-                message={eligibilityError}
-                onRetry={() => void load(() => true)}
-              />
-            ) : null}
-            {!eligibilityLoading &&
-            !eligibilityError &&
-            eligibility?.eligible === "true" &&
-            hasEligibilityRecordId ? (
-              <View style={styles.successPanel}>
-                <Text style={styles.successTitle}>
-                  Bạn có thể ghi điểm hôm nay
-                </Text>
-                <Text style={styles.mutedText}>
-                  Dữ liệu được lưu vào bệnh án đang theo dõi.
-                </Text>
+                    <Text
+                      style={[
+                        styles.recentDayLabel,
+                        scoreDate === day.key && styles.recentDayTextSelected,
+                      ]}
+                    >
+                      {day.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.recentDayNumber,
+                        scoreDate === day.key && styles.recentDayTextSelected,
+                      ]}
+                    >
+                      {day.day}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.recentDayState,
+                        scoreDate === day.key && styles.recentDayTextSelected,
+                      ]}
+                    >
+                      {historyLoading || historyError
+                        ? " "
+                        : day.scored
+                          ? "✓"
+                          : "·"}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
-            ) : null}
-            {!eligibilityLoading &&
-            !eligibilityError &&
-            eligibility?.eligible === "true" &&
-            !hasEligibilityRecordId ? (
-              <ErrorPanel
-                message="Phản hồi đủ điều kiện không có mã bệnh án hợp lệ. Không thể gửi điểm; hãy tải lại để kiểm tra."
-                onRetry={() => void load(() => true)}
-              />
-            ) : null}
-            {!eligibilityLoading &&
-            !eligibilityError &&
-            eligibility?.eligible === "false" ? (
-              <View style={styles.infoPanel}>
-                <Text style={styles.panelTitle}>Chưa thể ghi nhận</Text>
-                <Text style={styles.mutedText}>
-                  Dịch vụ xác nhận hiện chưa có bệnh án đang điều trị. Không thể
-                  gửi điểm UAS7 lúc này.
-                </Text>
-              </View>
-            ) : null}
-            {!eligibilityLoading &&
-            !eligibilityError &&
-            eligibility === null ? (
-              <Text style={styles.mutedText}>
-                Chưa nhận được kết quả điều kiện từ máy chủ.
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {canSubmit ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Ghi điểm hôm nay</Text>
-            <Text style={styles.sectionHint}>
-              Chọn ngày, sau đó chọn điểm cho hai triệu chứng.
-            </Text>
-            <View style={styles.card}>
-              <DatePickerField
-                label="Ngày chấm"
-                value={scoreDate}
-                onChange={(value) => {
-                  setScoreDate(value);
-                  setValidationErrors((current) => ({
-                    ...current,
-                    scoreDate: undefined,
-                  }));
-                }}
-              />
-              {validationErrors.scoreDate ? (
-                <Text style={styles.fieldError}>
-                  {validationErrors.scoreDate}
-                </Text>
-              ) : null}
-              {alreadyScored ? (
-                <Text style={styles.weekHint}>
-                  Ngày này đã có điểm. Chọn ngày khác để ghi nhận.
-                </Text>
-              ) : null}
-              <ScoreSelector
-                label="Mức độ ngứa"
-                value={iss7}
-                onChange={(value) => {
-                  setIss7(value);
-                  setValidationErrors((current) => ({
-                    ...current,
-                    iss7: undefined,
-                  }));
-                }}
-                error={validationErrors.iss7}
-              />
-              <ScoreSelector
-                label="Số lượng mề đay"
-                value={hss7}
-                onChange={(value) => {
-                  setHss7(value);
-                  setValidationErrors((current) => ({
-                    ...current,
-                    hss7: undefined,
-                  }));
-                }}
-                error={validationErrors.hss7}
-              />
-              <Text style={styles.helperText}>
-                Mỗi triệu chứng chọn một điểm từ 0 đến 3.
-              </Text>
-              <Text style={[styles.fieldLabel, styles.noteLabel]}>
-                Ghi chú (không bắt buộc)
-              </Text>
-              <TextInput
-                accessibilityLabel="Ghi chú UAS7 không bắt buộc"
-                multiline
-                onChangeText={setNote}
-                placeholder="Thêm ghi chú về triệu chứng"
-                placeholderTextColor={appColors.muted}
-                style={[styles.textInput, styles.noteInput]}
-                value={note}
-              />
-              {submitError ? (
-                <Text accessibilityRole="alert" style={styles.errorText}>
-                  {submitError}
-                </Text>
-              ) : null}
-              <Text style={styles.selectionProgress}>
-                Đã chọn {Number(iss7 !== "") + Number(hss7 !== "")}/2 triệu
-                chứng
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                disabled={
-                  submitting || alreadyScored || iss7 === "" || hss7 === ""
-                }
-                onPress={() => void submitScore()}
-                style={[
-                  styles.primaryButton,
-                  (submitting || alreadyScored || iss7 === "" || hss7 === "") &&
-                    styles.disabledButton,
-                ]}
-              >
-                {submitting ? (
-                  <ActivityIndicator color={appColors.surface} />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Gửi điểm UAS7</Text>
-                )}
-              </Pressable>
             </View>
-          </View>
-        ) : null}
-
-        {createdScore ? (
-          <View accessibilityLiveRegion="polite" style={styles.successPanel}>
-            <Text style={styles.successTitle}>Máy chủ đã ghi nhận điểm</Text>
-            <Text style={styles.mutedText}>
-              {displayDate(createdScore.score_date)} · Ngứa {createdScore.iss7}
-              /3 · Mề đay {createdScore.hss7}/3 · Điểm ngày{" "}
-              {createdScore.daily_score}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>Tổng điểm tuần</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void load(() => true)}
-            >
-              <Text style={styles.retryText}>Làm mới</Text>
-            </Pressable>
-          </View>
-          <View style={styles.card}>
-            <DatePickerField
-              label="Ngày bắt đầu tuần (không bắt buộc)"
-              optional
-              value={weekStartDate}
-              onChange={(value) => {
-                weekStartDateRef.current = value;
-                setWeekStartDate(value);
-                setWeekDateError(null);
-                setWeek(null);
-                setWeekError(null);
-              }}
-            />
-            {weekDateError ? (
-              <Text style={styles.fieldError}>{weekDateError}</Text>
-            ) : null}
-            {!week && !weekLoading && !weekError ? (
-              <Text style={styles.weekHint}>
-                Chọn ngày bắt đầu rồi nhấn “Xem tuần”.
-              </Text>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void load(() => true)}
-              style={styles.secondaryButton}
-            >
-              <Text style={styles.secondaryButtonText}>Xem tuần</Text>
-            </Pressable>
-            {weekLoading ? (
-              <ActivityIndicator
-                color={appColors.primary}
-                style={styles.loading}
-              />
-            ) : null}
-            {weekError ? (
-              <ErrorPanel
-                message={weekError}
-                onRetry={() => void load(() => true)}
-              />
-            ) : null}
-            {!weekLoading && !weekError && week ? (
-              <View style={styles.weekResult}>
-                <Text style={styles.weekPeriod}>
-                  {weekStartDate
-                    ? `Từ ${displayDate(weekStartDate)}`
-                    : "7 ngày gần nhất"}
-                </Text>
-                <Text style={styles.weekScore}>{week.week_score}</Text>
-                <Text style={styles.weekScale}>/ 42</Text>
-                <Text style={styles.severity}>{week.severity_label}</Text>
-                <Text style={styles.mutedText}>
-                  Số ngày đã chấm: {week.completed_days}/7
-                </Text>
-                {Number(week.completed_days) < 7 ? (
+            {!canSubmit ? (
+              <View style={styles.section}>
+                {eligibilityLoading ? (
+                  <ActivityIndicator
+                    color={appColors.primary}
+                    style={styles.loading}
+                  />
+                ) : null}
+                {eligibilityError ? (
+                  <ErrorPanel
+                    message={eligibilityError}
+                    onRetry={() => void load(() => true)}
+                  />
+                ) : null}
+                {!eligibilityLoading &&
+                !eligibilityError &&
+                eligibility?.eligible === "true" &&
+                !hasEligibilityRecordId ? (
+                  <ErrorPanel
+                    message="Phản hồi đủ điều kiện không có mã bệnh án hợp lệ. Không thể gửi điểm; hãy tải lại để kiểm tra."
+                    onRetry={() => void load(() => true)}
+                  />
+                ) : null}
+                {!eligibilityLoading &&
+                !eligibilityError &&
+                eligibility?.eligible === "false" ? (
+                  <View style={styles.infoPanel}>
+                    <Text style={styles.panelTitle}>Chưa thể ghi nhận</Text>
+                    <Text style={styles.mutedText}>
+                      Dịch vụ xác nhận hiện chưa có bệnh án đang điều trị. Không
+                      thể gửi điểm UAS7 lúc này.
+                    </Text>
+                  </View>
+                ) : null}
+                {!eligibilityLoading &&
+                !eligibilityError &&
+                eligibility === null ? (
                   <Text style={styles.mutedText}>
-                    Đây là tổng tạm tính; chưa diễn giải mức độ UAS7 cho đến khi
-                    đủ 7 ngày.
+                    Chưa nhận được kết quả điều kiện từ máy chủ.
                   </Text>
                 ) : null}
               </View>
             ) : null}
-          </View>
-        </View>
 
-        {scores?.length ? <Uas7Trend entries={scores} /> : null}
+            {canSubmit ? (
+              <View style={styles.section}>
+                <View style={styles.card}>
+                  <DatePickerField
+                    label="Ngày chấm"
+                    value={scoreDate}
+                    onChange={(value) => {
+                      setScoreDate(value);
+                      setValidationErrors((current) => ({
+                        ...current,
+                        scoreDate: undefined,
+                      }));
+                    }}
+                  />
+                  {validationErrors.scoreDate ? (
+                    <Text style={styles.fieldError}>
+                      {validationErrors.scoreDate}
+                    </Text>
+                  ) : null}
+                  {selectedScore ? (
+                    <RecordRow item={selectedScore} />
+                  ) : (
+                    <>
+                      <ScoreSelector
+                        label="Mức độ ngứa"
+                        value={iss7}
+                        onChange={(value) => {
+                          setIss7(value);
+                          setValidationErrors((current) => ({
+                            ...current,
+                            iss7: undefined,
+                          }));
+                        }}
+                        error={validationErrors.iss7}
+                      />
+                      <ScoreSelector
+                        label="Số lượng mề đay"
+                        value={hss7}
+                        onChange={(value) => {
+                          setHss7(value);
+                          setValidationErrors((current) => ({
+                            ...current,
+                            hss7: undefined,
+                          }));
+                        }}
+                        error={validationErrors.hss7}
+                      />
+                      <Text style={[styles.fieldLabel, styles.noteLabel]}>
+                        Ghi chú (không bắt buộc)
+                      </Text>
+                      <TextInput
+                        accessibilityLabel="Ghi chú UAS7 không bắt buộc"
+                        multiline
+                        onChangeText={setNote}
+                        placeholder="Thêm ghi chú về triệu chứng"
+                        placeholderTextColor={appColors.muted}
+                        style={[styles.textInput, styles.noteInput]}
+                        value={note}
+                      />
+                      {submitError ? (
+                        <Text
+                          accessibilityRole="alert"
+                          style={styles.errorText}
+                        >
+                          {submitError}
+                        </Text>
+                      ) : null}
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={
+                          submitting ||
+                          alreadyScored ||
+                          iss7 === "" ||
+                          hss7 === ""
+                        }
+                        onPress={() => void submitScore()}
+                        style={[
+                          styles.primaryButton,
+                          (submitting ||
+                            alreadyScored ||
+                            iss7 === "" ||
+                            hss7 === "") &&
+                            styles.disabledButton,
+                        ]}
+                      >
+                        {submitting ? (
+                          <ActivityIndicator color={appColors.surface} />
+                        ) : (
+                          <Text style={styles.primaryButtonText}>
+                            Gửi điểm UAS7
+                          </Text>
+                        )}
+                      </Pressable>
+                    </>
+                  )}
+                </View>
+              </View>
+            ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            {readOnly ? "Lịch sử bệnh nhân" : "Lịch sử điểm UAS7"}
-          </Text>
-          {historyLoading ? (
-            <ActivityIndicator
-              color={appColors.primary}
-              style={styles.loading}
-            />
-          ) : null}
-          {historyError ? (
-            <ErrorPanel
-              message={historyError}
-              onRetry={() => void load(() => true)}
-            />
-          ) : null}
-          {!historyLoading && !historyError && scores?.length === 0 ? (
-            <View style={styles.infoPanel}>
-              <Text style={styles.panelTitle}>Chưa có điểm UAS7</Text>
-              <Text style={styles.mutedText}>
-                Máy chủ đã trả về lịch sử rỗng cho bệnh nhân này.
+            {createdScore &&
+            createdScore.score_date === scoreDate &&
+            !selectedScore ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={styles.successPanel}
+              >
+                <Text style={styles.successTitle}>
+                  Máy chủ đã ghi nhận điểm
+                </Text>
+                <Text style={styles.mutedText}>
+                  {displayDate(createdScore.score_date)} · Ngứa{" "}
+                  {createdScore.iss7}
+                  /3 · Mề đay {createdScore.hss7}/3 · Điểm ngày{" "}
+                  {createdScore.daily_score}
+                </Text>
+              </View>
+            ) : null}
+            {patient && eligibility?.eligible === "true" ? (
+              <View style={styles.infoPanel}>
+                <Text style={styles.panelTitle}>Nhắc chấm UAS7 lúc 20:00</Text>
+                <Pressable
+                  style={styles.secondaryButton}
+                  accessibilityRole="button"
+                  disabled={reminderBusy}
+                  onPress={() => void toggleReminder()}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    {reminderBusy
+                      ? "Đang cập nhật…"
+                      : reminderMode
+                        ? "Tắt lời nhắc"
+                        : "Bật lời nhắc"}
+                  </Text>
+                </Pressable>
+                {reminderError ? (
+                  <Text accessibilityRole="alert" style={styles.errorText}>
+                    {reminderError}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </>
+        ) : null}
+
+        {readOnly || tab === "Lịch sử" ? (
+          <>
+            {!hasPatientContext ? (
+              <View style={styles.infoPanel}>
+                <Text style={styles.panelTitle}>Thiếu ngữ cảnh bệnh nhân</Text>
+                <Text style={styles.mutedText}>
+                  Mở màn hình này từ hồ sơ bệnh nhân được phép xem. Không gửi
+                  yêu cầu tra cứu khi chưa có mã bệnh nhân.
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>
+                {readOnly ? "Lịch sử bệnh nhân" : "Lịch sử điểm UAS7"}
               </Text>
+              {historyLoading ? (
+                <ActivityIndicator
+                  color={appColors.primary}
+                  style={styles.loading}
+                />
+              ) : null}
+              {historyError ? (
+                <ErrorPanel
+                  message={historyError}
+                  onRetry={() => void load(() => true)}
+                />
+              ) : null}
+              {!historyLoading && !historyError && scores?.length === 0 ? (
+                <View style={styles.infoPanel}>
+                  <Text style={styles.panelTitle}>Chưa có điểm UAS7</Text>
+                </View>
+              ) : null}
+              {!historyLoading &&
+                !historyError &&
+                scores?.slice(0, historyLimit).map((item) => (
+                  <RecordRow
+                    key={`${item.score_date}-${item.medical_record_id}`}
+                    item={item}
+                  />
+                ))}
+              {!historyLoading && !historyError && scores && scores.length > historyLimit ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setHistoryLimit((limit) => limit + 7)}
+                  style={styles.secondaryButton}
+                >
+                  <Text style={styles.secondaryButtonText}>Xem thêm điểm cũ</Text>
+                </Pressable>
+              ) : null}
             </View>
-          ) : null}
-          {!historyLoading &&
-            !historyError &&
-            scores?.map((item) => (
-              <RecordRow
-                key={`${item.score_date}-${item.medical_record_id}`}
-                item={item}
-              />
-            ))}
-        </View>
+            <View style={styles.section}>
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>Tổng điểm tuần</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void load(() => true)}
+                >
+                  <Text style={styles.retryText}>Làm mới</Text>
+                </Pressable>
+              </View>
+              <View style={styles.card}>
+                <DatePickerField
+                  label="Ngày bắt đầu tuần (không bắt buộc)"
+                  optional
+                  value={weekStartDate}
+                  onChange={(value) => {
+                    weekStartDateRef.current = value;
+                    setWeekStartDate(value);
+                    setWeekDateError(null);
+                    setWeek(null);
+                    setWeekError(null);
+                  }}
+                />
+                {weekDateError ? (
+                  <Text style={styles.fieldError}>{weekDateError}</Text>
+                ) : null}
+                {!week && !weekLoading && !weekError ? (
+                  <Text style={styles.weekHint}>
+                    Chọn ngày bắt đầu rồi nhấn “Xem tuần”.
+                  </Text>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void load(() => true)}
+                  style={styles.secondaryButton}
+                >
+                  <Text style={styles.secondaryButtonText}>Xem tuần</Text>
+                </Pressable>
+                {weekLoading ? (
+                  <ActivityIndicator
+                    color={appColors.primary}
+                    style={styles.loading}
+                  />
+                ) : null}
+                {weekError ? (
+                  <ErrorPanel
+                    message={weekError}
+                    onRetry={() => void load(() => true)}
+                  />
+                ) : null}
+                {!weekLoading && !weekError && week ? (
+                  <View style={styles.weekResult}>
+                    <Text style={styles.weekPeriod}>
+                      {weekStartDate
+                        ? `Từ ${displayDate(weekStartDate)}`
+                        : "7 ngày gần nhất"}
+                    </Text>
+                    <Text style={styles.weekScore}>{week.week_score}</Text>
+                    <Text style={styles.weekScale}>/ 42</Text>
+                    <Text style={styles.severity}>{week.severity_label}</Text>
+                    <Text style={styles.mutedText}>
+                      Số ngày đã chấm: {week.completed_days}/7
+                    </Text>
+                    {Number(week.completed_days) < 7 ? (
+                      <Text style={styles.mutedText}>
+                        Đây là tổng tạm tính; chưa diễn giải mức độ UAS7 cho đến
+                        khi đủ 7 ngày.
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+
+            {scores?.length ? <Uas7Trend entries={scores} /> : null}
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -857,41 +835,28 @@ const styles = StyleSheet.create({
     paddingTop: 30,
     paddingBottom: 44,
   },
-  patientHeader: { padding: 22, borderRadius: 22, backgroundColor: "#A62F3D" },
-  patientHeaderEyebrow: {
-    color: "#8BE1D6",
-    fontSize: 11,
-    letterSpacing: 1.1,
-    fontFamily: typography.bold,
+  tabs: { flexDirection: "row", gap: 6, marginTop: 16 },
+  tab: {
+    flex: 1,
+    minHeight: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    backgroundColor: appColors.surface,
+    borderWidth: 1,
+    borderColor: appColors.border,
   },
-  patientHeaderTitle: {
-    marginTop: 22,
-    color: "#FFFFFF",
-    fontSize: 27,
-    lineHeight: 35,
-    fontFamily: typography.extraBold,
+  activeTab: {
+    backgroundColor: appColors.primary,
+    borderColor: appColors.primary,
   },
-  patientHeaderText: {
-    marginTop: 8,
-    color: "#CDDFDB",
+  tabText: {
+    color: appColors.ink,
     fontSize: 15,
-    lineHeight: 23,
-    fontFamily: typography.regular,
-  },
-  patientHeaderTag: {
-    alignSelf: "flex-start",
-    marginTop: 22,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 99,
-    backgroundColor: "#A62F3D",
-  },
-  patientHeaderTagText: {
-    color: "#C9F3EA",
-    fontSize: 10,
-    letterSpacing: 0.5,
     fontFamily: typography.bold,
+    textAlign: "center",
   },
+  activeText: { color: appColors.surface },
   eyebrow: {
     color: appColors.primary,
     fontSize: 11,
@@ -957,78 +922,22 @@ const styles = StyleSheet.create({
     fontFamily: typography.regular,
     fontSize: 15,
   },
-  scoreHint: {
-    marginTop: 5,
-    color: appColors.muted,
-    fontFamily: typography.regular,
-    fontSize: 13,
-  },
-  scoreOptions: { gap: 9, marginTop: 13 },
+  scoreOptions: { flexDirection: "row", gap: 8, marginTop: 10 },
   scoreOption: {
-    minHeight: 62,
-    flexDirection: "row",
+    flex: 1,
+    minHeight: 66,
+    borderRadius: 14,
     alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 14,
-    borderRadius: 15,
+    justifyContent: "center",
+    backgroundColor: appColors.canvas,
     borderWidth: 1,
     borderColor: appColors.border,
-    backgroundColor: appColors.surface,
   },
   scoreOptionSelected: {
-    borderColor: appColors.primary,
-    backgroundColor: appColors.primarySoft,
-  },
-  scoreBadge: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: appColors.canvas,
-  },
-  scoreBadgeSelected: { backgroundColor: appColors.primary },
-  scoreOptionText: { color: appColors.ink, fontSize: 16, fontWeight: "800" },
-  scoreOptionTextSelected: { color: appColors.surface },
-  scoreChoiceLabel: {
-    flex: 1,
-    color: appColors.ink,
-    fontFamily: typography.medium,
-    fontSize: 15,
-  },
-  scoreChoiceLabelSelected: {
-    color: appColors.primaryDark,
-    fontFamily: typography.bold,
-  },
-  scoreRadio: {
-    width: 21,
-    height: 21,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: appColors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scoreRadioSelected: { borderColor: appColors.primary },
-  scoreRadioCenter: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
     backgroundColor: appColors.primary,
+    borderColor: appColors.primary,
   },
-  helperText: {
-    marginTop: 10,
-    color: appColors.muted,
-    fontFamily: typography.regular,
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  selectionProgress: {
-    marginTop: 18,
-    color: appColors.primaryDark,
-    fontSize: 13,
-    fontWeight: "700",
-  },
+  scoreOptionText: { color: appColors.ink, fontSize: 26, fontWeight: "800" },
   weekHint: {
     marginTop: 9,
     color: appColors.muted,
@@ -1054,7 +963,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   primaryButton: {
-    minHeight: 50,
+    minHeight: 60,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20,
@@ -1064,11 +973,11 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: appColors.surface,
     fontFamily: typography.bold,
-    fontSize: 15,
+    fontSize: 18,
   },
   disabledButton: { opacity: 0.65 },
   secondaryButton: {
-    minHeight: 44,
+    minHeight: 52,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 12,
