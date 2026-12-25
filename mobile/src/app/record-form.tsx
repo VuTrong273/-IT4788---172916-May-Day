@@ -108,16 +108,16 @@ export default function RecordFormScreen() {
     return null;
   }
 
-  async function next() {
+  async function next(skip = false) {
     if (!page || !session || saving) return;
-    const payload = payloadForQuestion(page.question);
+    const payload = skip ? null : payloadForQuestion(page.question);
     if (page.question.is_required === 1 && !payload) {
       setError('Vui lòng trả lời câu hỏi này trước khi tiếp tục.');
       return;
     }
+    setError('');
     if (payload) {
       setSaving(true);
-      setError('');
       try {
         await medicalRecordsApi.saveAnswers(session, recordId, [payload]);
       } catch (cause) {
@@ -182,7 +182,6 @@ export default function RecordFormScreen() {
                   value={draft.text}
                 />
               ) : <Text style={s.help}>Câu hỏi này cần nhập trong trang chi tiết bệnh án.</Text>}
-              {page.question.is_required !== 1 ? <Text style={s.optional}>Có thể bỏ qua câu hỏi này.</Text> : null}
             </>
           ) : null}
           {!loading && !page && !error ? (
@@ -203,6 +202,17 @@ export default function RecordFormScreen() {
             >
               <Text style={s.buttonText}>{saving ? 'Đang lưu...' : !page ? 'Xem bệnh án' : index === pages.length - 1 ? 'Lưu và hoàn tất' : 'Lưu và tiếp tục'}</Text>
             </Pressable>
+            {page && page.question.is_required !== 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={() => void next(true)}
+                style={[s.button, s.skipButton, saving && s.disabled]}
+              >
+                <Text style={[s.buttonText, s.skipText]}>Bỏ qua câu hỏi</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -227,7 +237,8 @@ const s = StyleSheet.create({
   optionText: { flex: 1, color: '#182629', fontSize: 15, fontFamily: 'BeVietnamPro_500Medium' },
   input: { minHeight: 56, borderWidth: 1, borderColor: '#DCE5E3', borderRadius: 12, paddingHorizontal: 15, color: '#172528', fontSize: 15, fontFamily: 'BeVietnamPro_400Regular' },
   multiline: { minHeight: 145, paddingTop: 14, textAlignVertical: 'top' },
-  optional: { color: '#647477', fontSize: 12, marginTop: 10 },
+  skipButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#21828B' },
+  skipText: { color: '#197D86' },
   error: { color: '#B7392F', fontSize: 13, lineHeight: 19, marginTop: 14 },
   emptyBox: { paddingTop: 30 },
   bottom: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
