@@ -353,7 +353,9 @@ export default function FirstIntakeScreen() {
               <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=b%E1%BB%87nh+vi%E1%BB%87n+g%E1%BA%A7n+%C4%91%C3%A2y')} style={[s.button, s.dangerButton]}>
                 <Text style={s.buttonText}>Xem cơ sở y tế gần nhất</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void finishIntake()} style={s.secondaryAction}><Text style={s.secondaryActionText}>{saving ? 'Đang tạo bệnh án...' : 'Tiếp tục khai báo bệnh án'}</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void finishIntake()} style={[s.button, s.backButton]}>
+                <Text style={[s.buttonText, s.backButtonText]}>{saving ? 'Đang tạo bệnh án...' : 'Tiếp tục khai báo bệnh án'}</Text>
+              </Pressable>
             </>
           ) : (
             <Pressable accessibilityRole="button" disabled={saving} onPress={() => void continueStep()} style={s.button}>
@@ -457,11 +459,9 @@ const s = StyleSheet.create({
   recordFallback: { borderWidth: 1, borderColor: teal, borderRadius: 10, padding: 12, marginTop: 10 },
   recordFallbackText: { color: teal, fontSize: 13, fontFamily: 'BeVietnamPro_600SemiBold' },
   bottom: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
-  button: { height: 55, borderRadius: 12, backgroundColor: teal, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 56, borderRadius: 12, backgroundColor: teal, alignItems: 'center', justifyContent: 'center' },
   dangerButton: { backgroundColor: '#C83D2E' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
   backButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: teal },
   backButtonText: { color: teal },
-  secondaryAction: { minHeight: 36, alignItems: 'center', justifyContent: 'center', marginTop: 5 },
-  secondaryActionText: { color: '#197D86', fontSize: 13, fontFamily: 'BeVietnamPro_500Medium' },
 });

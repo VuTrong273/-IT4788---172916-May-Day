@@ -205,8 +205,24 @@ export function LesionDetails({
     });
   }
 
+  const choice = (key: string, label: string, checked: boolean, select: () => void) => (
+    <Pressable
+      key={key}
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled: busy }}
+      disabled={busy}
+      onPress={select}
+      style={[styles.choice, checked && styles.checkedChoice]}
+    >
+      <Text style={[styles.choiceText, checked && styles.checkedText]}>
+        {checked ? "✓ " : ""}{label}
+      </Text>
+    </Pressable>
+  );
+
   const locationButton = (
-    variant: "primary" | "secondary" | "delete",
+    variant: "primary" | "secondary" | "delete" | "photo",
     label: string,
     action: () => void,
   ) => (
@@ -216,6 +232,7 @@ export function LesionDetails({
       onPress={action}
       style={({ pressed }) => [
         styles.locationButton,
+        variant === "photo" && styles.photoButton,
         variant === "primary" && styles.primaryButton,
         variant === "delete" && styles.deleteButton,
         (pressed || busy) && { opacity: 0.6 },
@@ -414,9 +431,11 @@ export function LesionDetails({
             {editingPhoto ? "Chỉnh sửa mốc ảnh" : "Thêm ảnh theo mốc"}
           </Text>
           {!editingPhoto ? (
-            <View>
-              {button("Chụp ảnh tổn thương", () => void selectPhoto("camera"))}
-              {button("Chọn ảnh từ thư viện", () => void selectPhoto("library"))}
+            <View style={styles.locationForm}>
+              <View style={styles.locationActions}>
+                {locationButton("photo", "Chụp ảnh", () => void selectPhoto("camera"))}
+                {locationButton("photo", "Chọn ảnh từ thư viện", () => void selectPhoto("library"))}
+              </View>
               {selectedAsset ? (
                 <Image
                   accessibilityLabel="Ảnh tổn thương vừa chọn"
@@ -431,25 +450,25 @@ export function LesionDetails({
                   style={styles.image}
                 />
               ) : null}
-              {button(locationId === null ? "✓ Toàn đợt" : "Toàn đợt", () =>
-                setLocationId(null),
-              )}
-              {locations.map((location) =>
-                button(
-                  `${locationId === location.location_id ? "✓ " : ""}${location.body_part}`,
-                  () => setLocationId(location.location_id),
-                  location.location_id,
-                ),
-              )}
             </View>
           ) : null}
-          {(Object.keys(milestones) as Milestone[]).map((value) =>
-            button(
-              `${milestone === value ? "✓ " : ""}${milestones[value]}`,
-              () => setMilestone(value),
-              value,
-            ),
-          )}
+          <View style={styles.choiceGroups}>
+            {!editingPhoto ? (
+              <View accessibilityRole="radiogroup" accessibilityLabel="Vị trí" style={styles.column}>
+                <Text style={styles.groupLabel}>Vị trí</Text>
+                {choice("all", "Toàn đợt", locationId === null, () => setLocationId(null))}
+                {locations.map(({ location_id, body_part }) =>
+                  choice(String(location_id), body_part, locationId === location_id, () => setLocationId(location_id)),
+                )}
+              </View>
+            ) : null}
+            <View accessibilityRole="radiogroup" accessibilityLabel="Mốc diễn biến" style={styles.column}>
+              <Text style={styles.groupLabel}>Mốc diễn biến</Text>
+              {(Object.keys(milestones) as Milestone[]).map((value) =>
+                choice(value, milestones[value], milestone === value, () => setMilestone(value)),
+              )}
+            </View>
+          </View>
           {(
             [
               ["itch_score", "Mức ngứa (0–10)"],
@@ -471,16 +490,15 @@ export function LesionDetails({
               />
             </View>
           ))}
-          {button(
+          {locationButton(
+            "primary",
             busy
               ? "Đang lưu…"
               : editingPhoto
                 ? "Lưu mốc và điểm"
                 : pendingImage
                   ? "Thử gắn lại ảnh đã tải"
-                  : selectedAsset
-                    ? "Lưu ảnh và mốc"
-                    : "Chọn ảnh và lưu mốc",
+                  : "Lưu mốc",
             () => void run(savePhoto),
           )}
           {editingPhoto
@@ -511,9 +529,19 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     gap: 8,
   },
-  button: { paddingVertical: 10, minHeight: 44 },
+  button: { padding: 10, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: appColors.primary, backgroundColor: appColors.surface, alignItems: "center", justifyContent: "center" },
   locationActions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   locationForm: { gap: 10 },
+  choiceGroups: { flexDirection: "row", gap: 10, marginVertical: 8 },
+  column: { flex: 1, minWidth: 0, gap: 8 },
+  groupLabel: { color: appColors.ink, fontSize: 15, fontWeight: "700" },
+  choice: {
+    minHeight: 48, justifyContent: "center", padding: 9, borderRadius: 10,
+    backgroundColor: appColors.surface, borderWidth: 1, borderColor: appColors.border,
+  },
+  checkedChoice: { backgroundColor: appColors.primarySoft, borderColor: appColors.primary },
+  choiceText: { color: appColors.ink, fontSize: 15, textAlign: "center" },
+  checkedText: { color: appColors.primaryDark, fontWeight: "700" },
   locationButton: {
     flexGrow: 1,
     minWidth: 120,
@@ -526,10 +554,11 @@ const styles = StyleSheet.create({
     borderColor: appColors.muted,
     backgroundColor: appColors.surface,
   },
+  photoButton: { flexBasis: 0, minWidth: 110, minHeight: 56 },
   primaryButton: { backgroundColor: appColors.primary, borderColor: appColors.primary },
   deleteButton: { backgroundColor: appColors.dangerSoft, borderColor: appColors.danger },
   locationLabel: { fontSize: 16, fontWeight: "700", textAlign: "center", color: appColors.ink },
-  action: { color: appColors.primary, fontWeight: "600" },
+  action: { color: appColors.primary, fontSize: 16, fontWeight: "700", textAlign: "center" },
   input: {
     borderWidth: 1,
     borderColor: appColors.border,

@@ -206,7 +206,6 @@ export default function RecordFormScreen() {
         </ScrollView>
         {!loading ? (
           <View style={s.bottom}>
-            {page && index > 0 ? <Pressable accessibilityRole="button" onPress={() => { setIndex((current) => current - 1); setError(''); }} style={s.back}><Text style={s.backText}>← Quay lại</Text></Pressable> : null}
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: saving }}
@@ -222,9 +221,19 @@ export default function RecordFormScreen() {
                 accessibilityState={{ disabled: saving }}
                 disabled={saving}
                 onPress={() => void next(true)}
-                style={[s.button, s.skipButton, saving && s.disabled]}
+                style={[s.button, s.secondaryButton, saving && s.disabled]}
               >
-                <Text style={[s.buttonText, s.skipText]}>Bỏ qua câu hỏi</Text>
+                <Text style={[s.buttonText, s.secondaryText]}>Bỏ qua câu hỏi</Text>
+              </Pressable>
+            ) : null}
+            {page && index > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={saving}
+                onPress={() => { setIndex((current) => current - 1); setError(''); }}
+                style={[s.button, s.secondaryButton, saving && s.disabled]}
+              >
+                <Text style={[s.buttonText, s.secondaryText]}>Quay lại</Text>
               </Pressable>
             ) : null}
           </View>
@@ -251,14 +260,12 @@ const s = StyleSheet.create({
   optionText: { flex: 1, color: '#182629', fontSize: 15, fontFamily: 'BeVietnamPro_500Medium' },
   input: { minHeight: 56, borderWidth: 1, borderColor: '#DCE5E3', borderRadius: 12, paddingHorizontal: 15, color: '#172528', fontSize: 15, fontFamily: 'BeVietnamPro_400Regular' },
   multiline: { minHeight: 145, paddingTop: 14, textAlignVertical: 'top' },
-  skipButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#21828B' },
-  skipText: { color: '#197D86' },
+  secondaryButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#21828B' },
+  secondaryText: { color: '#21828B' },
   error: { color: '#B7392F', fontSize: 13, lineHeight: 19, marginTop: 14 },
   emptyBox: { paddingTop: 30 },
   bottom: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
-  back: { minHeight: 37, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
-  backText: { color: '#21828B', fontSize: 13, fontFamily: 'BeVietnamPro_600SemiBold' },
-  button: { height: 56, borderRadius: 12, backgroundColor: '#21828B', alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 56, borderRadius: 12, backgroundColor: '#21828B', alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
   disabled: { opacity: 0.6 },
 });

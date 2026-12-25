@@ -84,7 +84,7 @@ export function PhotoPreview({ photo, onClose }: Props) {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#101718' },
   bar: { alignItems: 'flex-end' },
-  action: { padding: 16 },
+  action: { paddingHorizontal: 18, paddingVertical: 12, margin: 10, borderRadius: 12, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#324043' },
   label: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   viewport: { flex: 1, overflow: 'hidden' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24, padding: 16 },
