@@ -775,7 +775,7 @@ export function LesionEpisodeScreen({
                         destructive
                         onPress={() => void submitDelete()}
                       />
-                      <TextButton
+                      <CancelButton
                         label="Hủy"
                         onPress={() => setConfirmingDelete(false)}
                       />
@@ -963,7 +963,7 @@ function EpisodeForm({
         disabled={saving || !draft.name.trim()}
         onPress={onSubmit}
       />
-      <TextButton label="Hủy" onPress={onCancel} />
+      <CancelButton label="Hủy" onPress={onCancel} />
     </View>
   );
 }
@@ -996,7 +996,7 @@ function ActionButton({
   );
 }
 
-function TextButton({
+function CancelButton({
   label,
   onPress,
 }: {
@@ -1007,9 +1007,9 @@ function TextButton({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={styles.textButton}
+      style={({ pressed }) => [styles.button, styles.cancelButton, pressed && styles.pressed]}
     >
-      <Text style={styles.textButtonLabel}>{label}</Text>
+      <Text style={[styles.buttonText, styles.cancelLabel]}>{label}</Text>
     </Pressable>
   );
 }
@@ -1258,13 +1258,12 @@ const styles = StyleSheet.create({
     fontFamily: typography.bold,
     fontSize: 15,
   },
-  textButton: {
-    alignSelf: "flex-start",
-    minHeight: 42,
-    justifyContent: "center",
-    paddingHorizontal: 10,
+  cancelButton: {
+    backgroundColor: appColors.surface,
+    borderColor: dangerColor,
+    borderWidth: 1.5,
   },
-  textButtonLabel: { color: appColors.muted, fontSize: 14, fontWeight: "700" },
+  cancelLabel: { color: dangerColor },
   error: {
     marginTop: 10,
     color: dangerColor,

@@ -68,7 +68,13 @@ function responseCode(value: unknown): string | null {
 
 function responseMessage(value: unknown): string | null {
   if (!value || typeof value !== 'object') return null;
-  return safeText((value as { message?: unknown }).message);
+  const message = safeText((value as { message?: unknown }).message);
+  if (responseCode(value) === '3105') {
+    return message === 'Doctor is not assigned to this patient'
+      ? 'Bạn chưa được phân công phụ trách bệnh nhân này.'
+      : 'Bạn chưa được phân công phụ trách bệnh án này.';
+  }
+  return message;
 }
 
 /**

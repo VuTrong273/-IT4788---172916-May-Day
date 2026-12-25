@@ -13,6 +13,18 @@ jest.mock('@/api/server-address', () => ({
 }));
 
 describe('shared API transport configuration and error handling', () => {
+  test('shows a Vietnamese message for an unassigned doctor', () => {
+    const error = toApiRequestError({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: { code: '3105', message: 'Doctor is not assigned to this medical record' },
+      },
+    });
+    expect(error.message).toBe('Bạn chưa được phân công phụ trách bệnh án này.');
+    expect(error.apiCode).toBe('3105');
+  });
+
   test('normalizes an origin to one versioned API base path', () => {
     expect(normalizeApiBaseUrl('https://api.example.test')).toBe(
       'https://api.example.test/api/v1',

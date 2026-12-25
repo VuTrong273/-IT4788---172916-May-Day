@@ -1289,7 +1289,7 @@ function TextButton({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={styles.cancelButton}
+      style={[styles.primaryButton, styles.cancelButton]}
     >
       <Text style={styles.cancelText}>{label}</Text>
     </Pressable>
@@ -1398,10 +1398,10 @@ const styles = StyleSheet.create({
   destructiveButton: { backgroundColor: "#B42336" },
   primaryText: { color: appColors.surface, fontSize: 14, fontWeight: "800" },
   cancelButton: {
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
+    marginTop: 10,
+    backgroundColor: appColors.surface,
+    borderWidth: 1.5,
+    borderColor: appColors.primary,
   },
   cancelText: { color: appColors.primaryDark, fontSize: 14, fontWeight: "700" },
   sectionHeader: { marginTop: 18, marginBottom: 10 },
