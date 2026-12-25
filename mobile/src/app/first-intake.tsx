@@ -273,7 +273,7 @@ export default function FirstIntakeScreen() {
 
           {step === 'duration' && (
             <>
-              <View style={s.headingRow}><Text style={s.eyebrow}>CẤP / MẠN NHÁNH CHÍNH</Text><Text style={s.badge}>APP</Text></View>
+              <Text style={s.eyebrow}>CẤP / MẠN NHÁNH CHÍNH</Text>
               <Text style={s.title}>Tình trạng của bạn đã kéo dài trên 6 tuần chưa?</Text>
               <View style={s.durationRow}>
                 <Pressable accessibilityRole="radio" accessibilityState={{ selected: duration === 'long' }} onPress={() => setDuration('long')} style={[s.durationOption, duration === 'long' && s.selected]}><Text style={s.durationTitle}>Rồi</Text><Text style={s.smallText}>≥ 6 tuần</Text></Pressable>
@@ -287,7 +287,7 @@ export default function FirstIntakeScreen() {
 
           {step === 'compare' && (
             <>
-              <View style={s.headingRow}><Text style={s.eyebrow}>ĐỐI CHIẾU ẢNH</Text><Text style={s.newBadge}>MỚI</Text></View>
+              <Text style={s.eyebrow}>ĐỐI CHIẾU ẢNH</Text>
               <Text style={s.title}>So sánh với ảnh lần trước của bạn</Text>
               <View style={s.compareRow}>
                 <View style={s.compareHalf}><Text style={s.compareCaption}>Ảnh trước</Text><View style={s.emptyPrevious}><Text style={s.placeholderText}>Chưa có ảnh trước</Text></View></View>
@@ -309,7 +309,7 @@ export default function FirstIntakeScreen() {
 
           {step === 'triggers' && (
             <>
-              <View style={s.headingRow}><Text style={s.eyebrow}>TIỀN SỬ DỊ NGUYÊN</Text><Text style={s.badge}>BA CẤP 3.1</Text></View>
+              <Text style={s.eyebrow}>TIỀN SỬ DỊ NGUYÊN</Text>
               <Text style={s.title}>Yếu tố nào bạn nghi ngờ gây ra đợt này?</Text>
               <Input label="THỨC ĂN" placeholder="Tôm biển — nổi sau 30 phút" value={food} onChangeText={setFood} onFocus={onInputFocus} maxLength={150} />
               <Input label="THUỐC" placeholder="Tên thuốc và thời gian từ lúc dùng..." value={medicine} onChangeText={setMedicine} onFocus={onInputFocus} maxLength={150} />
@@ -394,9 +394,6 @@ const s = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 4, backgroundColor: teal },
   eyebrow: { color: '#197D86', fontSize: 11, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 14 },
   title: { color: '#0E181B', fontSize: 22, lineHeight: 31, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 20 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  badge: { color: '#1D6068', backgroundColor: '#E5F2F2', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 10, fontFamily: 'BeVietnamPro_700Bold' },
-  newBadge: { color: '#C84A40', backgroundColor: '#FCE9E7', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 10, fontFamily: 'BeVietnamPro_700Bold' },
   choice: { minHeight: 96, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E1E5E3', borderRadius: 14, marginBottom: 10, padding: 10, gap: 14 },
   selected: { borderColor: teal, backgroundColor: '#EFF7F7' },
   choiceThumb: { width: 70, height: 70, borderRadius: 9, backgroundColor: '#D9D8D3', alignItems: 'center', justifyContent: 'center' },
