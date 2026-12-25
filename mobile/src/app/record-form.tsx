@@ -3,6 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCenteredKeyboardScroll } from '@/hooks/use-centered-keyboard-scroll';
+import { DatePickerField } from '@/features/uas7/date-picker-field';
+import { onsetDateError } from '@/features/records/history-date';
 
 import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
 import { medicalRecordsApi, type AnswerInput, type MedicalRecordAnswer, type TemplateQuestion } from '@/features/doctor/medical-records-api';
@@ -111,6 +113,11 @@ export default function RecordFormScreen() {
   async function next(skip = false) {
     if (!page || !session || saving) return;
     const payload = skip ? null : payloadForQuestion(page.question);
+    const dateError = onsetDateError(page.question.question_id, payload?.answer_text);
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
     if (page.question.is_required === 1 && !payload) {
       setError('Vui lòng trả lời câu hỏi này trước khi tiếp tục.');
       return;
@@ -169,6 +176,13 @@ export default function RecordFormScreen() {
                     </Pressable>
                   );
                 })
+              ) : page.question.type_question === 'date' && page.question.question_id.endsWith('_ONSET') ? (
+                <DatePickerField
+                  label="Ngày khởi phát"
+                  emptyLabel="Chọn ngày"
+                  value={draft.text}
+                  onChange={(text) => updateDraft({ text })}
+                />
               ) : ['text', 'textarea', 'number', 'date'].includes(page.question.type_question) ? (
                 <TextInput
                   onFocus={onInputFocus}

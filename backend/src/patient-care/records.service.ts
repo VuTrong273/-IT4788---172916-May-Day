@@ -226,6 +226,7 @@ export class PatientRecordsService {
         answerText,
         answerValue,
         option,
+        question.question_id,
       );
       if (
         ['checkbox', 'select', 'radio'].includes(question.type_question) &&

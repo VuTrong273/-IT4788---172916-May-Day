@@ -1,3 +1,4 @@
+import { vietnamDate } from '@/features/records/history-date';
 import {
   apiRequest,
   requireApiCode,
@@ -105,6 +106,9 @@ export function validateLesionEpisodeInput(input: LesionEpisodeInput): string | 
   if (!input.name.trim()) return 'Vui lòng nhập tên đợt tổn thương.';
   if (input.occurred_at && Number.isNaN(Date.parse(input.occurred_at))) {
     return 'Thời điểm xuất hiện không hợp lệ.';
+  }
+  if (input.occurred_at && vietnamDate(new Date(input.occurred_at)) > vietnamDate()) {
+    return 'Ngày xuất hiện tổn thương không được sau hôm nay.';
   }
   if (
     input.medication_taken_ago !== null &&

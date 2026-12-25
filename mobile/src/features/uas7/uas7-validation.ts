@@ -1,3 +1,5 @@
+import { vietnamDate } from '@/features/records/history-date';
+
 export type Uas7ScoreDraft = {
   scoreDate: string;
   iss7: string;
@@ -27,6 +29,8 @@ export function validateUas7ScoreDraft(
   const errors: Uas7ValidationErrors = {};
   if (!isValidUas7Date(draft.scoreDate)) {
     errors.scoreDate = 'Nhập ngày hợp lệ theo định dạng YYYY-MM-DD.';
+  } else if (draft.scoreDate > vietnamDate()) {
+    errors.scoreDate = 'Ngày chấm điểm không được sau hôm nay.';
   }
   if (!['0', '1', '2', '3'].includes(draft.iss7)) {
     errors.iss7 = 'Chọn điểm ngứa từ 0 đến 3.';

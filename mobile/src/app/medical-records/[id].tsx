@@ -32,6 +32,7 @@ import {
   type TemplateQuestion,
 } from "@/features/doctor/medical-records-api";
 import { getDemoRole } from "@/features/navigation/feature-routes";
+import { onsetDateError } from "@/features/records/history-date";
 import { canAccess } from "@/features/auth/permissions";
 
 type QuestionDraft = {
@@ -427,6 +428,13 @@ export default function MedicalRecordDetailScreen() {
       return;
     }
     const payload = answerPayload();
+    for (const answer of payload) {
+      const error = onsetDateError(answer.question_id, answer.answer_text);
+      if (error) {
+        setAnswersError(error);
+        return;
+      }
+    }
     if (!payload.length) {
       setAnswersError("Chưa có câu trả lời để lưu.");
       return;

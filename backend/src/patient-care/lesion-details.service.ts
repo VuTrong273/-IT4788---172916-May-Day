@@ -3,7 +3,7 @@ import type pg from 'pg';
 import type { AuthenticatedUser } from '../auth/jwt-auth.guard.js';
 import { DatabaseService, fail, success } from '../common/database.service.js';
 import { id, object, text } from '../common/validation.js';
-import { PatientAccessService, stringNumbers } from './access.service.js';
+import { checkPastDate, PatientAccessService, stringNumbers, vietnamDate } from './access.service.js';
 import { ImagesService } from './images.service.js';
 
 function timestamp(value: unknown) {
@@ -14,6 +14,7 @@ function timestamp(value: unknown) {
     !Number.isFinite(Date.parse(value))
   )
     fail('2006', 'Invalid timestamp');
+  checkPastDate(vietnamDate(new Date(value)));
   return new Date(value).toISOString();
 }
 

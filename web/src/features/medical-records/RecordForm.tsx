@@ -287,6 +287,9 @@ export function RecordForm({
                             ? "number"
                             : "text"
                       }
+                      max={question.type_question === "date" && question.question_id.endsWith("_ONSET")
+                        ? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
+                        : undefined}
                       step="any"
                       value={String(value)}
                       onChange={(event) =>
