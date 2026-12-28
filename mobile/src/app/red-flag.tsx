@@ -4,6 +4,7 @@ import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthLayout } from '@/features/auth/components/auth-layout';
+import { branchForDuration } from '@/features/intake/intake-content';
 import { redFlagApi } from '@/features/red-flag/red-flag-api';
 import {
   BUNDLED_RED_FLAG_CONFIG,
@@ -123,7 +124,7 @@ export default function RedFlagScreen() {
           <View style={s.branchBox}>
             <Text style={s.branchText}>
               Hệ thống ghi nhận: <Text style={s.branchStrong}>nhánh {chosen.branch}</Text>
-              {' '}→ tiếp tục tạo tài khoản. Bác sĩ sẽ xác nhận chẩn đoán khi khám.
+              {' '}→ tiếp tục khai báo. Bác sĩ sẽ xác nhận chẩn đoán khi khám.
             </Text>
           </View>
         ) : null}
@@ -133,9 +134,12 @@ export default function RedFlagScreen() {
             accessibilityRole="button"
             accessibilityState={{ disabled: !duration }}
             disabled={!duration}
-            onPress={() =>
-              duration && router.push({ pathname: '/signup', params: { intake: duration } })
-            }
+            onPress={() => {
+              if (!duration) return;
+              // Nhánh A: tư vấn mức độ (A.0) trước; nhánh B: vào thẳng bản đồ 10 mục.
+              if (branchForDuration(duration) === 'acute') router.push('/intake/acute-advice');
+              else router.push({ pathname: '/intake/[branch]', params: { branch: 'chronic' } });
+            }}
             style={({ pressed }) => [
               s.dangerButton,
               { backgroundColor: '#07518A' },
@@ -143,7 +147,7 @@ export default function RedFlagScreen() {
               pressed && s.pressed,
             ]}
           >
-            <Text style={s.dangerButtonText}>Tiếp tục tạo tài khoản</Text>
+            <Text style={s.dangerButtonText}>Tiếp tục</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"

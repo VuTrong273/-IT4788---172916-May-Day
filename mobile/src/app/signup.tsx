@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { authApi } from '@/features/auth/auth-api';
+import { useIntakeStore } from '@/features/intake/intake-store';
 import { styles } from '@/features/auth/login-styles';
 import {
   INTAKE_DURATION_OPTIONS,
@@ -108,6 +109,9 @@ export default function SignupScreen() {
         router.replace('/login?role=patient&registered=1');
         return;
       }
+
+      // Câu trả lời khai báo trước đăng ký chỉ lưu trên máy, chưa gửi máy chủ: xoá đi.
+      useIntakeStore.getState().reset();
 
       const outcome = await startIntakeAfterSignup({ phone, password, intake });
       if (outcome.kind === 'record') {
