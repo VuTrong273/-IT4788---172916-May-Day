@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { PageHeader } from '@/components/ui/page-header';
@@ -32,9 +33,10 @@ export function UserDetails({
     { name: 'room_id', label: 'Mã phòng' },
   ];
   return (
-    <Modal title="Thông tin tài khoản" onClose={onClose}>
+    <Modal title={path ? 'Thông tin tài khoản' : 'Hồ sơ bệnh nhân'} onClose={onClose}>
       <div className="ops-form">
         <Alert>{detail.error}</Alert>
+        {detail.error && <Button variant="secondary" onClick={detail.reload}>Thử lại</Button>}
         {detail.loading ? (
           <p role="status">Đang tải hồ sơ…</p>
         ) : (
@@ -155,12 +157,12 @@ export function UsersPage() {
   if (query) params.set('keyword', query);
   return (
     <div className="users-page" ref={pageRef}>
-      <PageHeader
+      <PageHeader icon="users"
         eyebrow="QUẢN TRỊ HỆ THỐNG"
         title="Tài khoản"
         description="Tra cứu tài khoản, cập nhật trạng thái và phân công bác sĩ."
         actions={
-          can('POST','/auth/admin/create-staff') ? <Button disabled={!ready} onClick={() => setStaff(true)}>
+          can('POST','/auth/admin/create-staff') ? <Button icon={<Icon name="plus" size={16} />} disabled={!ready} onClick={() => setStaff(true)}>
             Thêm bác sĩ
           </Button> : undefined
         }
@@ -195,7 +197,7 @@ export function UsersPage() {
             placeholder="Nhập tên hoặc số điện thoại"
           />
         </label>
-        <Button type="submit" variant="secondary">
+        <Button type="submit" icon={<Icon name="search" size={16} />}>
           Tìm kiếm
         </Button>
         {(filter || query) ? <Button type="button" variant="quiet" onClick={() => { setFilter(''); setSearch(''); setQuery(''); }}>
@@ -205,8 +207,10 @@ export function UsersPage() {
       <ResourcePanel
         key={params.toString()}
         title="Danh sách tài khoản"
+        titleIcon={<Icon name="users" size={19} />}
         path="/admin/users"
         listPath={`/admin/users?${params}`}
+        emptyMessage={query || filter ? 'Không tìm thấy tài khoản. Thử bỏ bộ lọc hoặc đổi từ khóa.' : 'Chưa có tài khoản.'}
         paginated
         pageSize={pageSize}
         fields={fields}
@@ -215,19 +219,24 @@ export function UsersPage() {
         createLabel="Thêm tài khoản"
         canDelete={(row) => row.user_id !== session?.user.user_id}
         columns={[
-          { key: 'full_name', label: 'HỌ TÊN' },
+          { key: 'full_name', label: 'HỌ TÊN', render: row => (
+            <div className="account-name">
+              <span aria-hidden="true">{label(row.full_name).trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toUpperCase()}</span>
+              <div><strong>{label(row.full_name)}</strong><small>Mã tài khoản #{rowId(row)}</small></div>
+            </div>
+          ) },
           { key: 'phone', label: 'ĐIỆN THOẠI' },
           {
             key: 'role_id',
             label: 'VAI TRÒ',
-            render: (row) => roleName(row.role_id),
+            render: (row) => <span className="ops-pill role-badge" data-role={String(row.base_role)}>{roleName(row.role_id)}</span>,
           },
           {
             key: 'is_active',
             label: 'TRẠNG THÁI',
             render: (row) => (
               <span
-                className={`ops-pill${row.is_active === 1 ? ' ops-pill--green' : ''}`}
+                className={`ops-pill${row.is_active === 1 ? ' ops-pill--green' : ' account-locked'}`}
               >
                 {row.is_active === 1 ? 'Hoạt động' : 'Đã khóa'}
               </span>
@@ -236,7 +245,7 @@ export function UsersPage() {
         ]}
         actions={(row) => (
           <>
-            {can('GET', `/admin/users/${rowId(row)}`) ? <Button variant="quiet" size="small" onClick={() => setDetail(row)}>
+            {can('GET', `/admin/users/${rowId(row)}`) ? <Button variant="quiet" size="small" icon={<Icon name="eye" size={15} />} onClick={() => setDetail(row)}>
               Chi tiết
             </Button> : null}
             {isDoctor(row) && can('PUT', `/admin/users/${rowId(row)}/assign`) ? (

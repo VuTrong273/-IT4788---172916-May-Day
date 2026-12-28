@@ -128,7 +128,7 @@ export default function ForgotPasswordScreen() {
       title="QUÊN MẬT KHẨU"
       subtitle={
         step === 'email'
-          ? 'Nhập email khôi phục đã xác minh của tài khoản. Chúng tôi sẽ gửi mã OTP đến email đó.'
+          ? 'Nhập email khôi phục đã xác minh trước đó. Bạn không cần mật khẩu cũ; mã OTP sẽ được gửi đến email này.'
           : 'Nếu email đã được xác minh, hãy nhập mã OTP và mật khẩu mới. Mã có hiệu lực trong 10 phút.'
       }
     >

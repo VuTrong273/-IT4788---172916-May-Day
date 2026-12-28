@@ -38,8 +38,8 @@ export function PatientsPage() {
     return () => window.clearTimeout(timer);
   }, [readyQuery]);
   return (
-    <div className="patients-page">
-      <PageHeader
+    <div className="patients-page" data-searching={Boolean(readyQuery)}>
+      <PageHeader icon="patient"
         eyebrow="TIẾP NHẬN NGƯỜI BỆNH"
         title="Bệnh nhân"
         description="Tra cứu và quản lý hồ sơ người bệnh."
@@ -62,7 +62,7 @@ export function PatientsPage() {
           <h2>Tìm bệnh nhân</h2>
           <span className="patient-search-tag">
             <Icon name="shield" size={14} />
-            Tra cứu hồ sơ
+            Dữ liệu cá nhân
           </span>
         </div>
         <form
@@ -78,11 +78,18 @@ export function PatientsPage() {
             <input
               value={search}
               maxLength={150}
-              placeholder="Ví dụ: Nguyễn Văn hoặc 090…"
+              placeholder="Nhập họ tên hoặc số điện thoại…"
               autoComplete="off"
               onChange={(e) => {
                 setSearch(e.target.value);
                 setNotice("");
+              }}
+              onKeyDown={event => {
+                if (event.key === "Escape") {
+                  setSearch("");
+                  setQuery("");
+                  setNotice("");
+                }
               }}
               aria-describedby="patient-search-help"
             />
@@ -112,7 +119,7 @@ export function PatientsPage() {
           <span>
             {search.trim() && !readyQuery
               ? "Nhập ít nhất 2 ký tự tên hoặc 3 chữ số điện thoại."
-              : "Tìm theo tên hoặc số điện thoại, không cần mã bệnh nhân."}
+              : "Tự động tìm theo tên hoặc số điện thoại. Nhấn Esc để xóa."}
           </span>
         </div>
       </Panel>
@@ -220,7 +227,13 @@ export function PatientsPage() {
         <div className="ops-state" role="status">
           Đang tìm bệnh nhân…
         </div>
-      ) : null}
+      ) : (
+        <div className="lookup-guide">
+          <div><Icon name="user" size={21} /><div><strong>Tìm theo họ tên</strong><p>Nhập từ 2 ký tự trong tên bệnh nhân.</p></div></div>
+          <div><Icon name="phone" size={21} /><div><strong>Tìm theo điện thoại</strong><p>Nhập ít nhất 3 chữ số để tra cứu.</p></div></div>
+          <div><Icon name="shield" size={21} /><div><strong>Kiểm tra hồ sơ</strong><p>Đối chiếu năm sinh và số điện thoại trước khi chọn.</p></div></div>
+        </div>
+      )}
       {creating ? (
         <Editor
           title="Tạo hồ sơ bệnh nhân"

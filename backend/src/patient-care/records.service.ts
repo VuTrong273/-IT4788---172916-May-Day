@@ -1,3 +1,4 @@
+import { vietnamDay, reversedInterval } from '../common/event-time.js';
 import { Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import type { AuthenticatedUser } from '../auth/jwt-auth.guard.js';
@@ -162,6 +163,7 @@ export class PatientRecordsService {
     if (!Array.isArray(value) || !value.length)
       fail('4007', 'Answers list must not be empty');
     const entries = array(value).map(object);
+    const datedSections = new Set<number>();
     const seen = new Set<string>();
     for (const answer of entries) {
       const questionId = text(answer.question_id, 50);
@@ -180,6 +182,7 @@ export class PatientRecordsService {
         ![role, 'patdoc'].includes(question.filled_by)
       )
         fail('3101', 'Section is not writable by this role', 403);
+      if(question.type_question==='date' && /^(ngày|thời điểm) (bắt đầu|kết thúc)/i.test(question.question_text.trim()))datedSections.add(question.section_id);
       if (answer.clear === true) {
         if (question.type_question === 'image')
           fail('2003', 'Remove image links explicitly');
@@ -216,6 +219,9 @@ export class PatientRecordsService {
         question.type_question !== 'image'
       )
         fail('4007', 'Answer has no value');
+      if (question.type_question === 'date' && answerText && answerText > vietnamDay() &&
+        !/tái khám|lịch hẹn|ngày hẹn|dự kiến|kế hoạch|hết hạn|hiệu lực|dự sinh/i.test(question.question_text))
+        fail('2006', 'Ngày ghi nhận không được vượt quá ngày hiện tại.');
       validateAnswerType(
         question.type_question,
         answerText,
@@ -248,6 +254,13 @@ export class PatientRecordsService {
           user.userId,
         ],
       );
+    }
+    for(const sectionId of datedSections){
+      const dates=await tx.query(
+        "SELECT q.question_id,q.question_text,a.answer_text FROM questions q JOIN answers a USING(question_id) WHERE q.section_id=$1 AND a.medical_record_id=$2 AND q.type_question='date' AND q.parent_question_id IS NULL",
+        [sectionId,record.medical_record_id],
+      );
+      if(reversedInterval(dates.rows))fail('2006','Thời điểm kết thúc phải sau hoặc bằng thời điểm bắt đầu.');
     }
     return entries.length;
   }

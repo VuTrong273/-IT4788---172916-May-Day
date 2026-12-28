@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getSession, hasLoggedInBefore, isFirstIntakePending } from '@/features/auth/session';
+import { getSession, isFirstIntakePending } from '@/features/auth/session';
 
 export default function EntryScreen() {
   const [checkingSession, setCheckingSession] = useState(true);
@@ -48,8 +48,7 @@ export default function EntryScreen() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => void hasLoggedInBefore().then((returningPatient) =>
-            router.push(returningPatient ? '/login' : '/identify'))}
+          onPress={() => router.push('/login')}
           style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
         >
           <Text style={styles.secondaryButtonText}>Tôi đã có tài khoản</Text>
@@ -63,7 +62,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 28,
+    paddingHorizontal: 16,
   },
   intro: {
     flex: 1,
@@ -79,15 +78,15 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   title: {
-    color: '#111827',
-    fontFamily: 'BeVietnamPro_700Bold',
+    color: '#172B4D',
+    fontFamily: 'BeVietnamPro_600SemiBold',
     fontSize: 24,
     lineHeight: 34,
     textAlign: 'center',
     marginBottom: 8,
   },
   description: {
-    color: '#27313B',
+    color: '#475569',
     fontFamily: 'BeVietnamPro_400Regular',
     fontSize: 15,
     lineHeight: 22,
@@ -103,12 +102,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16,
-    backgroundColor: '#BD3D32',
+    backgroundColor: '#1764C0',
     paddingHorizontal: 16,
   },
   primaryButtonText: {
     color: '#FFFFFF',
-    fontFamily: 'BeVietnamPro_700Bold',
+    fontFamily: 'BeVietnamPro_600SemiBold',
     fontSize: 15,
     textAlign: 'center',
   },
@@ -118,7 +117,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E6E2DF',
+    borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
   },

@@ -18,14 +18,14 @@ describe('OpenAPI operation coverage baseline', () => {
   const openApi = readYaml(openApiPath);
   const ledger = readYaml(ledgerPath);
 
-  test('enumerates 109 unique method/path operations', () => {
+  test('enumerates 112 unique method/path operations', () => {
     const operations = collectOperations(openApi);
     const keys = operations.map((operation) =>
       operationKey(operation.method, operation.path),
     );
 
-    expect(operations).toHaveLength(109);
-    expect(new Set(keys).size).toBe(109);
+    expect(operations).toHaveLength(112);
+    expect(new Set(keys).size).toBe(112);
   });
 
   test('matches each operation with role, action, domain, and implementation task', () => {
@@ -39,7 +39,7 @@ describe('OpenAPI operation coverage baseline', () => {
     };
 
     expect(validateCoverage(openApi, duplicateLedger).errors).toContain(
-      'Coverage ledger contains 110 rows; expected 109.',
+      'Coverage ledger contains 113 rows; expected 112.',
     );
     expect(
       validateCoverage(openApi, duplicateLedger).errors.some((message) =>

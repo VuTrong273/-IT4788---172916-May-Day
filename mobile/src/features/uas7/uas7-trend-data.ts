@@ -11,6 +11,6 @@ export function trendDays(entries: Uas7Score[], end: string, length: number) {
   return Array.from({ length }, (_, index) => {
     const date = shiftDay(end, index - length + 1);
     const entry = byDate.get(date);
-    return { date, entry, score: entry ? Number(entry.daily_score) : null };
+    return { date, entry, score: entry && entry.daily_score != null && String(entry.daily_score).trim()!=='' && Number.isFinite(Number(entry.daily_score)) ? Number(entry.daily_score) : null };
   });
 }

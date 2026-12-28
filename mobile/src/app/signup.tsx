@@ -1,3 +1,4 @@
+import { today } from '@/features/event-time';
 
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -84,9 +85,9 @@ export default function SignupScreen() {
       yearOfBirth &&
       (!/^\d{4}$/.test(yearOfBirth) ||
         Number(yearOfBirth) < 1900 ||
-        Number(yearOfBirth) > 2100)
+        Number(yearOfBirth) > Number(today().slice(0, 4)))
     ) {
-      setErrorMessage('Năm sinh phải từ 1900 đến 2100.');
+      setErrorMessage('Năm sinh phải từ 1900 đến năm hiện tại.');
       return;
     }
 
@@ -263,16 +264,16 @@ export default function SignupScreen() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             borderWidth: 1,
-                            borderColor: selected ? '#168ACB' : '#D9EAF4',
+                            borderColor: selected ? '#1764C0' : '#D9EAF4',
                             borderRadius: 10,
                             backgroundColor: selected ? '#E7F3FA' : '#FFFFFF',
                           }}
                         >
                           <Text
                             style={{
-                              color: selected ? '#168ACB' : '#71899A',
+                              color: selected ? '#1764C0' : '#71899A',
                               fontSize: 14,
-                              fontWeight: '700',
+                              fontWeight: '600',
                             }}
                           >
                             {option.label}

@@ -1,3 +1,4 @@
+import { today } from '@/features/event-time';
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -43,7 +44,7 @@ export default function AdministrativeInfoScreen() {
   async function saveAndContinue() {
     if (saving) return;
     if (!name.trim()) { setError('Vui lòng nhập họ và tên.'); return; }
-    if (year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > new Date().getFullYear())) {
+    if (year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > Number(today().slice(0, 4)))) {
       setError('Năm sinh không hợp lệ.'); return;
     }
     setSaving(true);
@@ -128,27 +129,27 @@ function Field({ label, ...inputProps }: { label: string } & React.ComponentProp
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20 },
+  content: { flexGrow: 1, maxWidth:720, alignSelf:'center',width:'100%', paddingHorizontal: 16, paddingTop: 20 },
   progressTrack: { height: 4, borderRadius: 4, backgroundColor: '#E7E9E7', marginBottom: 16 },
-  progressFill: { width: '33%', height: '100%', borderRadius: 4, backgroundColor: '#20828B' },
+  progressFill: { width: '33%', height: '100%', borderRadius: 4, backgroundColor: '#1764C0' },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  eyebrow: { color: '#187D86', fontSize: 12, fontFamily: 'BeVietnamPro_700Bold' },
-  stepBadge: { color: '#253538', backgroundColor: '#ECEFEE', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 10, fontFamily: 'BeVietnamPro_600SemiBold' },
+  eyebrow: { color: '#1764C0', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold' },
+  stepBadge: { color: '#253538', backgroundColor: '#ECEFEE', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold' },
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1, minWidth: 0 },
   field: { marginBottom: 14 },
-  label: { color: '#172327', fontSize: 11, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 7 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 12, paddingHorizontal: 14, backgroundColor: '#FFFFFF', color: '#11191D', fontSize: 14, fontFamily: 'BeVietnamPro_500Medium' },
+  label: { color: '#172B4D', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 7 },
+  input: { minHeight: 50, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 12, paddingHorizontal: 14, backgroundColor: '#FFFFFF', color: '#172B4D', fontSize: 14, fontFamily: 'BeVietnamPro_500Medium' },
   readOnly: { backgroundColor: '#F7F9F8', color: '#566467' },
   genderRow: { flexDirection: 'row', gap: 7 },
   genderButton: { flex: 1, minHeight: 50, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  genderSelected: { borderColor: '#21828B', backgroundColor: '#F1F7F7' },
-  genderText: { color: '#172327', fontSize: 14, fontFamily: 'BeVietnamPro_500Medium' },
+  genderSelected: { borderColor: '#1764C0', backgroundColor: '#F1F7F7' },
+  genderText: { color: '#172B4D', fontSize: 14, fontFamily: 'BeVietnamPro_500Medium' },
   note: { backgroundColor: '#F0F6F6', borderRadius: 12, padding: 13, marginTop: 2 },
   noteText: { color: '#34484A', fontSize: 12, lineHeight: 18, fontFamily: 'BeVietnamPro_400Regular' },
   error: { color: '#B53D32', fontSize: 13, marginTop: 12 },
-  bottom: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
-  button: { height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#21828B' },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
+  bottom: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
+  button: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1764C0' },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_600SemiBold' },
   disabled: { opacity: 0.6 },
 });

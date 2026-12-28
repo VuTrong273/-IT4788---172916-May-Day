@@ -4,8 +4,8 @@ export const typography = {
   regular: "BeVietnamPro_400Regular",
   medium: "BeVietnamPro_500Medium",
   semiBold: "BeVietnamPro_600SemiBold",
-  bold: "BeVietnamPro_700Bold",
-  extraBold: "BeVietnamPro_800ExtraBold",
+  bold: "BeVietnamPro_600SemiBold",
+  extraBold: "BeVietnamPro_600SemiBold",
 };
 
 export const fontSizes = {
@@ -30,13 +30,13 @@ export const palette = {
   surface: "#FFFFFF",
 
   ink: appColors.ink,
-  text: "#A62F3D",
+  text: appColors.body,
   muted: appColors.muted,
 
   border: appColors.border,
   divider: "#E8F1F7",
 
-  success: "#15966B",
-  warning: "#D98B24",
-  danger: "#D34C4C",
+  success: appColors.success,
+  warning: appColors.warmInk,
+  danger: appColors.danger,
 };

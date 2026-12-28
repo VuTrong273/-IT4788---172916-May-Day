@@ -1,3 +1,4 @@
+import { today } from '@/features/event-time';
 import {
   apiRequest,
   requireApiCode,
@@ -108,8 +109,8 @@ export function validateCreatePatientFields(input: CreateDoctorPatient): CreateP
   }
 
   if (input.year_of_birth !== undefined &&
-    (!Number.isInteger(input.year_of_birth) || input.year_of_birth < 1900 || input.year_of_birth > new Date().getFullYear())) {
-    errors.year_of_birth = `Năm sinh phải từ 1900 đến ${new Date().getFullYear()}.`;
+    (!Number.isInteger(input.year_of_birth) || input.year_of_birth < 1900 || input.year_of_birth > Number(today().slice(0, 4)))) {
+    errors.year_of_birth = `Năm sinh phải từ 1900 đến ${Number(today().slice(0, 4))}.`;
   }
 
   if (input.health_insurance_validate && !isCalendarDate(input.health_insurance_validate.trim())) {

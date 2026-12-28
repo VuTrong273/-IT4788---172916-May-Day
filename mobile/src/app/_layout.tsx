@@ -1,13 +1,12 @@
 
 import { useEffect } from 'react';
 import {
-  DarkTheme,
   DefaultTheme,
   Stack,
   ThemeProvider,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 
 import {
@@ -25,7 +24,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   useEffect(() => subscribeUas7NotificationNavigation(), []);
-  const colorScheme = useColorScheme();
+
 
   const [fontsLoaded, fontError] = useFonts({
     BeVietnamPro_400Regular,
@@ -46,15 +45,16 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={DefaultTheme}>
+      <StatusBar style="dark" />
       <AnimatedSplashOverlay />
 
       <Stack
         screenOptions={{
-          contentStyle: { backgroundColor: '#F0F8FD' },
+          contentStyle: { backgroundColor: '#F5F7FB' },
           headerShadowVisible: false,
           headerStyle: { backgroundColor: '#FFFFFF' },
-          headerTintColor: '#168ACB',
+          headerTintColor: '#1764C0',
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -68,6 +68,7 @@ export default function RootLayout() {
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
         <Stack.Screen name="dashboard" options={{ headerShown: false }} />
         <Stack.Screen name="medical-records/[id]" options={{ title: 'Chi tiết bệnh án' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Thông báo' }} />
         <Stack.Screen name="profile" options={{ title: 'Hồ sơ của tôi' }} />
         <Stack.Screen name="change-password" options={{ title: 'Đổi mật khẩu' }} />
         <Stack.Screen name="recovery-email" options={{ title: 'Email khôi phục' }} />

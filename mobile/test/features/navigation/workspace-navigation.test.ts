@@ -19,7 +19,7 @@ declare const expect: (value: unknown) => {
 describe('role-aware workspace navigation', () => {
   test('returns only the authenticated role destinations and never falls back for unknown roles', () => {
     expect(getWorkspaceNavigation('patient').map((item) => item.id)).toEqual([
-      'home', 'records', 'tracking', 'results', 'account',
+      'home', 'records', 'tracking', 'results', 'notifications', 'account',
     ]);
     expect(getWorkspaceNavigation('doctor').map((item) => item.id)).toContain('pending');
     expect(getWorkspaceNavigation('doctor').map((item) => item.id)).toContain('labs');
@@ -37,7 +37,7 @@ describe('role-aware workspace navigation', () => {
 
     expect(mobile.needsMore).toBe(true);
     expect(mobile.primary).toHaveLength(4);
-    expect(mobile.overflow.map((item) => item.id)).toEqual(['templates', 'permissions', 'account']);
+    expect(mobile.overflow.map((item) => item.id)).toEqual(['templates', 'permissions', 'notifications', 'account']);
   });
 
   test('recognizes nested destinations and account routes without treating sibling routes as active', () => {

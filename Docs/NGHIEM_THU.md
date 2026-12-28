@@ -73,3 +73,12 @@ Máy local đã áp dụng migration và cập nhật container API. Kiểm tra 
 - Backend trả HTTP 200 tại localhost và IP Wi-Fi `192.168.100.207:3000`. Cấu hình mobile local đã đúng IP này. Địa chỉ LAN có thể đổi khi chuyển mạng; lệnh `npm start` tự chọn IP hiện tại.
 - Tại thời điểm kiểm tra tự động, môi trường local chưa cấu hình `GMAIL_USER` và `GMAIL_APP_PASSWORD`; công cụ không gửi email. Sau đó người dùng xác nhận đã tự kiểm tra chức năng OTP email thành công ngày 20/11/2026. Ghi nhận OTP email đã đạt kiểm tra thủ công của người dùng; không suy ra cấu hình SMTP hiện tại của container đã thay đổi hoặc mọi trường hợp lỗi OTP đã được kiểm thử.
 - Kiểm tra Android/iOS thật và uptime dài hạn vẫn chưa hoàn tất. Kiểm tra kết nối nền bị ngắt không thay thế kiểm thử gián đoạn giữa giao dịch hoặc toàn bộ hạ tầng mất điện.
+
+## Thông báo trong ứng dụng — 22/12/2026
+
+- Bệnh nhân nhận tin khi bệnh án được tiếp nhận/hoàn tất, có chỉ định xét nghiệm, có kết quả xét nghiệm, có đơn thuốc và có ngày tái khám trong 30 ngày tới. Bác sĩ và admin nhận tin bệnh án chờ tiếp nhận.
+- Bác sĩ phụ trách còn nhận tin khi bệnh nhân bổ sung câu trả lời/ảnh sau lúc tiếp nhận, sắp tái khám trong 7 ngày, hoặc UAS7 vào mức nặng (đủ 7 ngày, từ 28 điểm; báo một lần cho mỗi đợt nặng liên tục).
+- Mỗi tài khoản có trạng thái đã đọc riêng. Kết quả xét nghiệm bị sửa nội dung sẽ trở lại chưa đọc. Thông báo chỉ hiện khi vai trò có quyền đọc dữ liệu tương ứng.
+- Web hiển thị ở chuông trên thanh đầu trang; mobile có chuông kèm số chưa đọc và màn Thông báo. Số chưa đọc cập nhật mỗi 60 giây; đây không phải push tới điện thoại khi app đã đóng.
+- Đã thử qua HTTP với PostgreSQL trên bản sao DB: đăng nhập bắt buộc, dữ liệu đúng chủ sở hữu, đánh dấu một/tất cả, sửa kết quả, ngày không hợp lệ và thu hồi quyền. Chưa kiểm tra bằng mắt trên điện thoại thật.
+- DB có sẵn cần [migration 008](../Database/migrations/008_notifications.sql) và [migration 009](../Database/migrations/009_record_accepted_at.sql). Bổ sung trước lúc chạy migration 009 không được báo lại.

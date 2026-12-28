@@ -89,7 +89,7 @@ export function FacilitiesPage() {
         : "";
   return (
     <div className="facilities-page">
-      <PageHeader
+      <PageHeader icon="facility"
         eyebrow="TỔ CHỨC Y TẾ"
         title="Cơ sở khám"
         description="Quản lý chi nhánh, khoa và phòng khám trong hệ thống."

@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import {confirmDiscard} from '@/components/ui/clinical-controls';
+import { reversedInterval,scheduledDate } from '@/features/event-time';
+import { type ComponentRef,useRef,useCallback, useMemo, useState } from "react";
+import { usePreventRemove,router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -32,6 +34,8 @@ import {
 } from "@/features/doctor/medical-records-api";
 import { getDemoRole } from "@/features/navigation/feature-routes";
 import { canAccess } from "@/features/auth/permissions";
+import { DatePickerField } from "@/features/uas7/date-picker-field";
+import { validateRecordAnswer } from "@/features/doctor/record-answer-validation";
 
 type QuestionDraft = {
   optionId?: number;
@@ -91,13 +95,14 @@ function selectedValue(
 ): string[] {
   if (!draft) return [];
   const option = question.options?.find((item) => item.id === draft.optionId);
-  return [...draft.values, ...(option ? [option.option_value] : [])];
+  return [draft.text, ...draft.values, ...(option ? [option.option_value] : [])];
 }
 
 function isQuestionVisible(
   question: TemplateQuestion,
   questionsById: Map<string, TemplateQuestion>,
   drafts: Record<string, QuestionDraft>,
+  visited = new Set<string>(),
 ): boolean {
   if (!question.parent_question_id || !question.show_if_answer) return true;
   try {
@@ -109,6 +114,9 @@ function isQuestionVisible(
     if (!Array.isArray(allowed)) return true;
     const parent = questionsById.get(question.parent_question_id);
     if (!parent) return true;
+    if(visited.has(question.question_id))return false;
+    visited.add(question.question_id);
+    if(!isQuestionVisible(parent,questionsById,drafts,visited))return false;
     const parentValues = selectedValue(
       parent,
       drafts[question.parent_question_id],
@@ -138,6 +146,7 @@ export default function MedicalRecordDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [answersLoading, setAnswersLoading] = useState(true);
   const [savingAnswers, setSavingAnswers] = useState(false);
+  const [editingAnswers, setEditingAnswers] = useState(false);
   const [savingAction, setSavingAction] = useState(false);
   const [imageRefreshToken, setImageRefreshToken] = useState(0);
   const [confirming, setConfirming] = useState<
@@ -150,6 +159,14 @@ export default function MedicalRecordDetailScreen() {
   const [templateError, setTemplateError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
+  const fields=useRef(new Map<string,ComponentRef<typeof View>>());
+  const [dirty,setDirty]=useState(false);
+  const [fieldError,setFieldError]=useState<string|null>(null);
+  const [leaving,setLeaving]=useState(false);
+  usePreventRemove(!leaving && dirty,({repeat})=>{
+    if(!savingAnswers)confirmDiscard(()=>{setDirty(false);setLeaving(true);repeat()})
+  });
   const load = useCallback(
     async (active: () => boolean) => {
       if (!session || !Number.isSafeInteger(id) || id < 1) {
@@ -180,6 +197,7 @@ export default function MedicalRecordDetailScreen() {
       setAnswers([]);
       setTemplate(null);
       setDrafts({});
+      setEditingAnswers(false);
       setExpandedSectionId(null);
 
       const [detailResult, summaryResult] = await Promise.allSettled([
@@ -257,11 +275,11 @@ export default function MedicalRecordDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void load(() => active);
+      if(!dirty)void load(() => active);
       return () => {
         active = false;
       };
-    }, [load]),
+    }, [load,dirty]),
   );
 
   const role = session ? getDemoRole(session.user) : null;
@@ -333,12 +351,14 @@ export default function MedicalRecordDetailScreen() {
   }, [template]);
 
   function updateDraft(questionId: string, update: Partial<QuestionDraft>) {
-    setDrafts((previous) => ({
-      ...previous,
-      [questionId]: { ...emptyDraft(), ...previous[questionId], ...update },
-    }));
+    const next={...drafts,[questionId]:{...emptyDraft(),...drafts[questionId],...update}};
+    const hidden=Array.from(questionsById.values()).some(q=>{
+      const d=next[q.question_id];
+      return d && (d.text||d.values.length||d.optionId) && isQuestionVisible(q,questionsById,drafts) && !isQuestionVisible(q,questionsById,next);
+    });
+    setDirty(true);setFieldError(null);setDrafts(next);
     setSuccess(null);
-    setAnswersError(null);
+    setAnswersError(hidden?"Thông tin không còn áp dụng được giữ tạm và không gửi khi lưu.":null);
   }
 
   function canFillSection(filledBy: "patient" | "doctor" | "patdoc") {
@@ -399,33 +419,25 @@ export default function MedicalRecordDetailScreen() {
   async function saveAnswers() {
     if (!session || !record || !canEditAnswers || savingAnswers || !template)
       return;
-    const requiredMissing = template.sections
-      .filter((section) => canFillSection(section.filled_by))
-      .flatMap((section) => section.questions)
-      .find(
-        (question) =>
-          question.is_required === 1 &&
-          isQuestionVisible(question, questionsById, drafts) &&
-          !answerPayload().some(
-            (answer) =>
-              answer.question_id === question.question_id && !answer.clear,
-          ) &&
-          !(
-            question.type_question === "image" &&
-            answers.some(
-              (answer) => answer.question_id === question.question_id,
-            )
-          ),
-      );
-    if (requiredMissing) {
-      setAnswersError(
-        requiredMissing.type_question === "image"
-          ? `Chưa thể lưu câu hỏi ảnh "${requiredMissing.question_text}": hợp đồng API chỉ gắn ảnh vào answer_id đã tồn tại và chưa quy định cách tạo câu trả lời ảnh. Hãy lưu câu trả lời trước nếu đã có trường trả lời hợp lệ; nếu không, cần làm rõ API.`
-          : `Vui lòng trả lời: ${requiredMissing.question_text}`,
-      );
-      return;
-    }
     const payload = answerPayload();
+    for (const section of template.sections) {
+      if (!canFillSection(section.filled_by)) continue;
+      const reversed=reversedInterval(section.questions.filter(q=>q.type_question==='date' && isQuestionVisible(q,questionsById,drafts)).map(q=>({...q,answer_text:drafts[q.question_id]?.text})));
+      for (const question of section.questions) {
+        if (!isQuestionVisible(question, questionsById, drafts)) continue;
+        const validationError = question.question_id===reversed?'Thời điểm kết thúc phải sau hoặc bằng thời điểm bắt đầu.':validateRecordAnswer(question,drafts[question.question_id]?.text??'');
+        if(validationError){
+          setExpandedSectionId(section.section_id);
+          setFieldError(question.question_id);
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            const node=scroll.current?.getInnerViewRef();
+            if(node)fields.current.get(question.question_id)?.measureLayout(node,(_,y)=>scroll.current?.scrollTo({y:Math.max(0,y-16)}));
+          }));
+          setAnswersError(validationError);
+          return;
+        }
+      }
+    }
     if (!payload.length) {
       setAnswersError("Chưa có câu trả lời để lưu.");
       return;
@@ -447,6 +459,7 @@ export default function MedicalRecordDetailScreen() {
         );
         setAnswers(updated);
         setDrafts(answerDrafts(template, updated));
+        setDirty(false);setEditingAnswers(false);
       } catch (caught) {
         setAnswersReadError(
           `Máy chủ đã xác nhận lưu ${result.count} câu trả lời, nhưng không tải lại được dữ liệu: ${
@@ -507,6 +520,7 @@ export default function MedicalRecordDetailScreen() {
     if (!isQuestionVisible(question, questionsById, drafts)) return null;
     const editable =
       !!canEditAnswers &&
+      editingAnswers &&
       !!record &&
       canFillSection(
         template?.sections.find((section) =>
@@ -534,7 +548,7 @@ export default function MedicalRecordDetailScreen() {
       "";
 
     return (
-      <View key={question.question_id} style={styles.question}>
+      <View collapsable={false} ref={el=>{if(el)fields.current.set(question.question_id,el);else fields.current.delete(question.question_id)}} key={question.question_id} style={styles.question}>
         <Text style={styles.questionTitle}>
           {question.question_text}
           {question.is_required === 1 ? " *" : ""}
@@ -587,7 +601,17 @@ export default function MedicalRecordDetailScreen() {
               );
             })
           : null}
-        {editable && isText ? (
+        {editable && question.type_question === "date" ? (
+          <DatePickerField
+            label="Chọn ngày"
+            value={draft.text}
+            onChange={(text) => updateDraft(question.question_id, { text, optionId: undefined, values: [] })}
+            optional={question.is_required !== 1}
+            emptyLabel="Chọn ngày"
+            clearLabel="Xóa ngày"
+            allowFuture={scheduledDate(question.question_text)}
+          />
+        ) : editable && isText ? (
           <TextInput
             accessibilityLabel={question.question_text}
             keyboardType={
@@ -609,6 +633,7 @@ export default function MedicalRecordDetailScreen() {
             value={draft.text}
           />
         ) : null}
+        {editable && fieldError===question.question_id && <Text style={styles.error}>{answersError}</Text>}
         {editable && !isChoice && !isCheckbox && !isText && !isImage ? (
           <Text style={styles.help}>
             Loại câu hỏi này cần luồng nhập riêng; chưa gửi dữ liệu không hợp
@@ -646,7 +671,7 @@ export default function MedicalRecordDetailScreen() {
     );
   }
 
-  const patientSections = template?.sections ?? [];
+  const patientSections = (template?.sections??[]).map(section=>({...section,questions:section.questions.filter(q=>isQuestionVisible(q,questionsById,drafts))})).filter(section=>section.questions.length);
   const firstPatientSectionId =
     patientSections.find((section) => section.filled_by !== "doctor")
       ?.section_id ?? patientSections[0]?.section_id;
@@ -666,7 +691,7 @@ export default function MedicalRecordDetailScreen() {
       edges={["bottom"]}
     >
       <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1 }}>
-      <ScrollView
+      <ScrollView ref={scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
@@ -727,7 +752,7 @@ export default function MedicalRecordDetailScreen() {
               <Text style={styles.sectionTitle}>Câu trả lời</Text>
               <Text style={styles.secondary}>
                 {isPatientOwner
-                  ? "Chọn mục cần điền hoặc tiếp tục từng bước."
+                  ? "Câu trả lời được lưu ngay khi bạn bấm Lưu. Bác sĩ điền phần khám sau; bạn có thể sửa hoặc bổ sung khi bệnh án chưa hoàn tất."
                   : "Dữ liệu hiển thị theo mẫu phiếu hiện hành."}
               </Text>
               {isPatientOwner && record.status !== 'completed' ? (
@@ -736,7 +761,7 @@ export default function MedicalRecordDetailScreen() {
                   onPress={() => router.push({ pathname: '/record-form', params: { id: String(id) } })}
                   style={styles.sectionNavButton}
                 >
-                  <Text style={styles.sectionNavText}>Điền thông tin từng bước →</Text>
+                  <Text style={styles.sectionNavText}>Bổ sung câu chưa trả lời →</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -946,11 +971,17 @@ export default function MedicalRecordDetailScreen() {
                 </Text>
               </View>
             ) : null}
-            {canEditAnswers && template ? (
+            {canEditAnswers && template && editingAnswers ? (
               <ActionButton
                 label={savingAnswers ? "Đang lưu..." : "Lưu câu trả lời"}
                 disabled={savingAnswers || answersLoading}
                 onPress={() => void saveAnswers()}
+              />
+            ) : canEditAnswers && template ? (
+              <ActionButton
+                label={answers.length ? "Sửa hoặc bổ sung câu trả lời" : "Điền câu trả lời"}
+                disabled={answersLoading}
+                onPress={() => setEditingAnswers(true)}
               />
             ) : record.status === "completed" ? (
               <Text style={styles.help}>
@@ -1287,49 +1318,49 @@ function TextButton({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  patientSafeArea: { backgroundColor: "#F7F6F2" },
+  patientSafeArea: { backgroundColor: "#F5F7FB" },
   content: {
     flexGrow: 1,
     width: "100%",
     maxWidth: 960,
     alignSelf: "center",
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     paddingTop: 30,
     paddingBottom: 42,
   },
-  patientHeader: { padding: 18, borderRadius: 20, backgroundColor: "#A62F3D" },
-  patientHeaderEyebrow: { color: "#8BE1D6" },
+  patientHeader: { padding: 16, borderRadius: 16, backgroundColor: appColors.surface, borderColor: appColors.border, borderWidth: 1 },
+  patientHeaderEyebrow: { color: appColors.primary },
   patientHeaderTitle: {
     marginTop: 8,
-    color: "#FFFFFF",
-    fontSize: 27,
+    color: appColors.ink,
+    fontSize: 23,
     lineHeight: 35,
   },
   patientHeaderText: {
     marginTop: 5,
-    color: "#CDDFDB",
+    color: appColors.body,
     fontSize: 15,
     lineHeight: 23,
   },
   homeLink: {
     alignSelf: "flex-start",
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: "center",
     marginBottom: 10,
     paddingRight: 12,
   },
-  homeLinkText: { color: appColors.primary, fontSize: 14, fontWeight: "700" },
+  homeLinkText: { color: appColors.primary, fontSize: 14, fontWeight: "600" },
   eyebrow: {
     color: appColors.primary,
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     letterSpacing: 1,
   },
   title: {
     marginTop: 12,
     color: appColors.ink,
     fontSize: 29,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   loading: { marginTop: 25, marginBottom: 15 },
   card: {
@@ -1342,15 +1373,15 @@ const styles = StyleSheet.create({
   },
   label: {
     color: appColors.primary,
-    fontSize: 10,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     letterSpacing: 0.8,
   },
   value: {
     marginTop: 7,
     color: appColors.ink,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   secondary: {
     marginTop: 7,
@@ -1367,12 +1398,12 @@ const styles = StyleSheet.create({
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
   },
-  actionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "800" },
+  actionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "600" },
   confirmText: {
     marginTop: 15,
     color: appColors.ink,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 20,
   },
   primaryButton: {
@@ -1384,15 +1415,15 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: appColors.primary,
   },
-  destructiveButton: { backgroundColor: "#B42336" },
-  primaryText: { color: appColors.surface, fontSize: 14, fontWeight: "800" },
+  destructiveButton: { backgroundColor: "#B91C1C" },
+  primaryText: { color: appColors.surface, fontSize: 14, fontWeight: "600" },
   cancelButton: {
-    minHeight: 44,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
   },
-  cancelText: { color: appColors.primaryDark, fontSize: 14, fontWeight: "700" },
+  cancelText: { color: appColors.primaryDark, fontSize: 14, fontWeight: "600" },
   sectionHeader: { marginTop: 18, marginBottom: 10 },
   detailsToggle: {
     minHeight: 52,
@@ -1409,14 +1440,14 @@ const styles = StyleSheet.create({
   detailsToggleText: {
     color: appColors.primaryDark,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   detailsToggleIcon: {
     color: appColors.primaryDark,
     fontSize: 22,
-    fontWeight: "700",
+    fontWeight: "600",
   },
-  sectionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "800" },
+  sectionTitle: { color: appColors.ink, fontSize: 18, fontWeight: "600" },
   sectionMap: {
     marginTop: 8,
     padding: 18,
@@ -1427,8 +1458,8 @@ const styles = StyleSheet.create({
   },
   mapEyebrow: {
     color: appColors.primary,
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     letterSpacing: 0.9,
   },
   mapTitleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -1437,20 +1468,20 @@ const styles = StyleSheet.create({
     marginTop: 6,
     color: appColors.ink,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "600",
   },
-  mapToggle: { minHeight: 44, justifyContent: "center" },
+  mapToggle: { minHeight: 48, justifyContent: "center" },
   mapToggleText: {
     color: appColors.primaryDark,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
   },
-  mapCollapsedTitle: { color: appColors.ink, fontSize: 14, fontWeight: "700" },
+  mapCollapsedTitle: { color: appColors.ink, fontSize: 14, fontWeight: "600" },
   mapProgress: {
     marginTop: 13,
     color: appColors.primaryDark,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   progressTrack: {
     height: 7,
@@ -1484,7 +1515,7 @@ const styles = StyleSheet.create({
   mapRowTitle: {
     color: appColors.ink,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 20,
   },
   mapRowTitleSelected: { color: appColors.primaryDark },
@@ -1510,7 +1541,7 @@ const styles = StyleSheet.create({
   sectionNavText: {
     color: appColors.primaryDark,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   sectionCard: {
     marginTop: 12,
@@ -1538,7 +1569,7 @@ const styles = StyleSheet.create({
   sectionNumberText: {
     color: appColors.primaryDark,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   sectionNumberTextActive: { color: appColors.surface },
   sectionToggleCopy: { flex: 1, minWidth: 0 },
@@ -1547,7 +1578,7 @@ const styles = StyleSheet.create({
   questionTitle: {
     color: appColors.ink,
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 24,
   },
   help: { marginTop: 6, color: appColors.muted, fontSize: 14, lineHeight: 21 },
@@ -1564,7 +1595,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primarySoft,
   },
   answerOptionText: { color: appColors.ink, fontSize: 15, lineHeight: 22 },
-  answerOptionTextSelected: { color: appColors.primaryDark, fontWeight: "700" },
+  answerOptionTextSelected: { color: appColors.primaryDark, fontWeight: "600" },
   answerInput: {
     minHeight: 52,
     borderWidth: 1,
@@ -1584,10 +1615,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: appColors.surface,
   },
-  error: { color: "#A62F3D", fontSize: 14, lineHeight: 20 },
+  error: { color: "#B91C1C", fontSize: 14, lineHeight: 20 },
   errorInline: {
     marginTop: 12,
-    color: "#A62F3D",
+    color: "#B91C1C",
     fontSize: 14,
     lineHeight: 20,
   },
@@ -1595,8 +1626,8 @@ const styles = StyleSheet.create({
     marginTop: 11,
     color: appColors.primary,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "600",
   },
-  success: { marginTop: 16, color: "#117447", fontSize: 14, fontWeight: "700" },
+  success: { marginTop: 16, color: "#117447", fontSize: 14, fontWeight: "600" },
   disabled: { opacity: 0.45 },
 });

@@ -1,3 +1,4 @@
+import { birthYearLimit } from '../common/event-time.js';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { compare, hash } from 'bcryptjs';
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
@@ -75,7 +76,7 @@ function parseSignup(
     (values.year_of_birth !== undefined &&
       (!Number.isInteger(values.year_of_birth) ||
         values.year_of_birth < 1900 ||
-        values.year_of_birth > 2100))
+        values.year_of_birth > birthYearLimit()))
   ) {
     return error('2007', 'Request body is invalid', HttpStatus.BAD_REQUEST);
   }

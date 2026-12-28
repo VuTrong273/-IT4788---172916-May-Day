@@ -9,7 +9,7 @@ type VisitChoice = 'visited' | 'first';
 
 export default function IdentifyScreen() {
   const { scrollRef, onInputFocus, onScroll, keyboardSpacerHeight } = useCenteredKeyboardScroll();
-  const [choice, setChoice] = useState<VisitChoice>('visited');
+  const [choice, setChoice] = useState<VisitChoice>('first');
   const [hisCode, setHisCode] = useState('');
   const [error, setError] = useState('');
 
@@ -33,7 +33,7 @@ export default function IdentifyScreen() {
 
   async function continueToLogin() {
     if (choice !== 'visited' || !hisCode.trim()) {
-      setError('Vui lòng chọn “Đã khám” và nhập mã bệnh nhân HIS trước khi đăng nhập.');
+      router.push('/login');
       return;
     }
     try {
@@ -100,15 +100,13 @@ export default function IdentifyScreen() {
           <Pressable accessibilityRole="button" onPress={() => void continueToNextStep()} style={s.button}>
             <Text style={s.buttonText}>Tiếp tục</Text>
           </Pressable>
-          {choice === 'visited' ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void continueToLogin()}
-              style={s.loginLink}
-            >
-              <Text style={s.loginLinkText}>Đã có tài khoản app? Đăng nhập</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void continueToLogin()}
+            style={s.loginLink}
+          >
+            <Text style={s.loginLinkText}>Đã có tài khoản app? Đăng nhập</Text>
+          </Pressable>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -117,25 +115,25 @@ export default function IdentifyScreen() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20 },
+  content: { flexGrow: 1, maxWidth:720, alignSelf:'center',width:'100%', paddingHorizontal: 16, paddingTop: 20 },
   progressTrack: { height: 4, borderRadius: 4, backgroundColor: '#E7E9E7', marginBottom: 18 },
-  progressFill: { width: '25%', height: '100%', borderRadius: 4, backgroundColor: '#20828B' },
-  eyebrow: { color: '#187D86', fontSize: 11, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 10 },
-  title: { color: '#11191D', fontSize: 23, lineHeight: 30, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 18 },
+  progressFill: { width: '25%', height: '100%', borderRadius: 4, backgroundColor: '#1764C0' },
+  eyebrow: { color: '#1764C0', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 10 },
+  title: { color: '#172B4D', fontSize: 23, lineHeight: 30, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 18 },
   choice: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: '#E4E7E5', borderRadius: 14, marginBottom: 10 },
   choiceSelected: { borderColor: '#16808A', backgroundColor: '#F1F7F7' },
   radio: { width: 27, height: 27, borderRadius: 14, borderWidth: 1.5, borderColor: '#C8D0D0', alignItems: 'center', justifyContent: 'center' },
-  radioSelected: { borderWidth: 3, borderColor: '#20828B' },
-  radioCenter: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#20828B' },
-  choiceText: { flex: 1, color: '#11191D', fontSize: 15, lineHeight: 22, fontFamily: 'BeVietnamPro_500Medium' },
+  radioSelected: { borderWidth: 3, borderColor: '#1764C0' },
+  radioCenter: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#1764C0' },
+  choiceText: { flex: 1, color: '#172B4D', fontSize: 15, lineHeight: 22, fontFamily: 'BeVietnamPro_500Medium' },
   field: { marginTop: 13 },
   label: { color: '#19292D', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 8 },
-  input: { height: 54, borderWidth: 1.5, borderColor: '#20828B', borderRadius: 12, paddingHorizontal: 16, color: '#11191D', fontSize: 15, fontFamily: 'BeVietnamPro_500Medium' },
+  input: { height: 54, borderWidth: 1.5, borderColor: '#1764C0', borderRadius: 12, paddingHorizontal: 16, color: '#172B4D', fontSize: 16, fontFamily: 'BeVietnamPro_500Medium' },
   hint: { color: '#39494D', fontSize: 12, marginTop: 8, fontFamily: 'BeVietnamPro_400Regular' },
   error: { color: '#B53D32', fontSize: 13, marginTop: 12 },
-  bottom: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
-  button: { height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#21828B' },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
+  bottom: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
+  button: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1764C0' },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_600SemiBold' },
   loginLink: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 7 },
-  loginLinkText: { color: '#187D86', fontSize: 13, fontFamily: 'BeVietnamPro_600SemiBold' },
+  loginLinkText: { color: '#1764C0', fontSize: 13, fontFamily: 'BeVietnamPro_600SemiBold' },
 });

@@ -148,6 +148,10 @@ info:
     | POST | `/lab-requests` | Bác sĩ chỉ định xét nghiệm | doctor |
     | GET | `/lab-results/{record_id}` | Xem chỉ định & kết quả xét nghiệm của bệnh án | admin, doctor, patient |
     | POST | `/lab-results` | Bác sĩ nhập kết quả xét nghiệm *(bổ sung)* | doctor |
+    | **Notifications** | | | |
+    | GET | `/notifications` | Thông báo của tài khoản hiện tại *(bổ sung)* | admin, doctor, patient |
+    | PUT | `/notifications/read-all` | Đánh dấu đã đọc tất cả *(bổ sung)* | admin, doctor, patient |
+    | PUT | `/notifications/{key}/read` | Đánh dấu đã đọc một thông báo *(bổ sung)* | admin, doctor, patient |
 
     ## 1. Quy ước chung
 
@@ -297,6 +301,7 @@ tags:
 - {name: UAS7, description: Điểm UAS7 theo ngày/tuần.}
 - {name: Prescriptions, description: Đơn thuốc.}
 - {name: Labs, description: Chỉ định và kết quả xét nghiệm.}
+- {name: Notifications, description: Thông báo trong ứng dụng và trạng thái đã đọc.}
 paths:
   /auth/signup:
     post:
@@ -5473,6 +5478,52 @@ paths:
                     data: {result: clear, matched: [], next_step: signup, emergency_number: '115', version: 1}
         '400': {$ref: '#/components/responses/E400_2001_2002_2003_2007'}
         '500': {$ref: '#/components/responses/E500_9901'}
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: Thông báo của tài khoản hiện tại
+      description: Tối đa 100 thông báo mới nhất, suy ra từ dữ liệu nghiệp vụ. Bệnh nhân nhận tin bệnh án được tiếp nhận/hoàn tất, có chỉ định và kết quả xét nghiệm, có đơn thuốc và ngày tái khám trong 30 ngày tới; bác sĩ và admin nhận tin bệnh án chờ tiếp nhận. Bác sĩ phụ trách còn nhận tin bệnh nhân bổ sung câu trả lời/ảnh, tái khám trong 7 ngày tới và UAS7 mức nặng (đủ 7 ngày, từ 28 điểm). Chỉ trả nội dung mà vai trò có quyền đọc.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Thành công
+          content: {application/json: {schema: {$ref: '#/components/schemas/NotificationListResponse'}}}
+        '401': {description: JWT thiếu hoặc không hợp lệ}
+        '403': {description: Tài khoản bị khóa}
+        '503': {description: Không kết nối được cơ sở dữ liệu}
+  /notifications/read-all:
+    put:
+      tags: [Notifications]
+      operationId: markAllNotificationsRead
+      summary: Đánh dấu đã đọc mọi thông báo đang hiển thị
+      description: Áp dụng cho danh sách mà GET /notifications trả về; gọi lại nhiều lần không gây lỗi.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Thành công
+          content: {application/json: {schema: {$ref: '#/components/schemas/BaseResponse'}}}
+        '401': {description: JWT thiếu hoặc không hợp lệ}
+        '403': {description: Tài khoản bị khóa}
+        '503': {description: Không kết nối được cơ sở dữ liệu}
+  /notifications/{key}/read:
+    put:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      summary: Đánh dấu đã đọc một thông báo
+      description: Gọi lại nhiều lần không gây lỗi.
+      security: [{bearerAuth: []}]
+      parameters:
+      - {name: key, in: path, required: true, description: event_key đã mã hóa URL., schema: {type: string, maxLength: 150}}
+      responses:
+        '200':
+          description: Thành công
+          content: {application/json: {schema: {$ref: '#/components/schemas/BaseResponse'}}}
+        '400': {description: Khóa không hợp lệ (2003)}
+        '404': {description: Thông báo không tồn tại hoặc không thuộc tài khoản (2008)}
+        '401': {description: JWT thiếu hoặc không hợp lệ}
+        '403': {description: Tài khoản bị khóa}
+        '503': {description: Không kết nối được cơ sở dữ liệu}
 components:
   securitySchemes:
     bearerAuth:
@@ -5481,6 +5532,23 @@ components:
       bearerFormat: JWT
       description: 'Header `Authorization: Bearer <token>`. Token lấy từ /auth/login.'
   schemas:
+    NotificationEvent:
+      type: object
+      properties:
+        event_key: {type: string, example: 'record:12:completed'}
+        kind: {type: string, enum: [record, lab, prescription, followup, lab_request, update, uas7]}
+        title: {type: string, example: Bệnh án đã hoàn tất}
+        body: {type: string, example: 'Bệnh án #12'}
+        medical_record_id: {type: integer, example: 12}
+        occurred_at: {type: string, format: date-time}
+        read: {type: boolean}
+    NotificationListResponse:
+      allOf:
+      - {$ref: '#/components/schemas/BaseResponse'}
+      - type: object
+        properties:
+          data: {type: array, items: {$ref: '#/components/schemas/NotificationEvent'}}
+          unread_count: {type: integer, example: 3}
     RedFlagCode:
       type: string
       enum: [DYSPNEA, SYNCOPE, ANGIOEDEMA, GI]

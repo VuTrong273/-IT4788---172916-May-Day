@@ -1,5 +1,6 @@
+import { confirmDiscard, ReviewSection, ImageThumbnail, ImageUploader } from '@/components/ui/clinical-controls';
 import { useRef, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { usePreventRemove, router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +8,7 @@ import { completeFirstIntake, getSession, isFirstIntakePending } from '@/feature
 import { saveFirstIntakeAnswers, type FirstIntakeAnswers } from '@/features/auth/onboarding-vitals';
 import { medicalRecordsApi, type AnswerInput, type MedicalRecordTemplate } from '@/features/doctor/medical-records-api';
 import { imageAttachmentsApi, validateImageSelection, type ImageAttachment } from '@/features/records/image-attachments-api';
-import { appendImage } from '@/features/records/record-image-workflows';
+import { appendImage, chooseImages } from '@/features/records/record-image-workflows';
 import { useCenteredKeyboardScroll } from '@/hooks/use-centered-keyboard-scroll';
 
 type Step = 'lesion' | 'photo' | 'duration' | 'compare' | 'triggers' | 'result';
@@ -80,20 +81,32 @@ export default function FirstIntakeScreen() {
   const uploadedImages = useRef<ImageAttachment[] | null>(null);
   const linkedImages = useRef(new Set<string>());
 
+  const [returnToReview,setReturnToReview]=useState(false);
+  const [leaving,setLeaving]=useState(false);
+  const disableGuard=usePreventRemove(!leaving && Boolean(lesion || photos.length),({repeat})=>{
+    if(!saving)confirmDiscard(()=>{setLeaving(true);repeat()});
+  });
+  function go(next:Step) {
+    setStep(next);setError('');
+    scrollRef.current?.scrollTo({y:0,animated:false});
+  }
+  const summary: [Step,string,string][]=[
+    ['lesion','Loại tổn thương',lesion==='both'?'Cả hai':lesion==='hives'?'Mày đay':'Phù mạch'],
+    ['photo','Hình ảnh',photos.length+' ảnh'],
+    ['duration','Thời gian triệu chứng',(duration==='long'?'≥ 6 tuần':'Dưới 6 tuần')+' · '+appearance],
+    ['compare','Đối chiếu',comparison==='better'?'Đỡ hơn':comparison==='same'?'Không thay đổi':'Lan rộng / nặng lên nhanh'],
+    ['triggers','Yếu tố nghi ngờ',[food && 'Thức ăn: '+food,medicine && 'Thuốc: '+medicine,bite && 'Côn trùng: '+bite,other,priorReaction && 'Từng phản ứng: '+priorReaction].filter(Boolean).join(' · ')],
+  ];
   const stepIndex = steps.indexOf(step);
   const highRisk = comparison === 'worse';
 
   async function choosePhoto(source: 'camera' | 'library') {
     try {
-      if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) { setError('Hãy cho phép truy cập camera để chụp ảnh.'); return; }
-      }
-      const result = source === 'camera'
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
-        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-      if (!result.canceled && result.assets[0]?.uri) {
-        const asset = result.assets[0];
+      const result = await chooseImages(false,source);
+      if(result?.error){setError(result.error);return}
+      if(result?.assets[0]?.uri){
+        const asset=result.assets[0];
+        if(photos.some(item=>item.uri===asset.uri))return;
         const validation = validateImageSelection([...photos, asset].map((item) => ({
           fileName: item.fileName,
           mimeType: item.mimeType,
@@ -174,6 +187,7 @@ export default function FirstIntakeScreen() {
       if (await isFirstIntakePending(session.user.user_id)) {
         await completeFirstIntake(session.user.user_id).catch(() => undefined);
       }
+      setLeaving(true);disableGuard();
       router.replace({
         pathname: '/record-form',
         params: { id: String(createdRecordId.current) },
@@ -192,6 +206,7 @@ export default function FirstIntakeScreen() {
     if (session && await isFirstIntakePending(session.user.user_id)) {
       await completeFirstIntake(session.user.user_id).catch(() => undefined);
     }
+    setLeaving(true);disableGuard();
     router.replace({ pathname: '/record-form', params: { id: String(recordId) } });
   }
 
@@ -204,7 +219,7 @@ export default function FirstIntakeScreen() {
       await finishIntake();
       return;
     }
-    setStep(steps[stepIndex + 1]);
+    go(returnToReview?'result':steps[stepIndex+1]);setReturnToReview(false);
   }
 
   return (
@@ -212,6 +227,7 @@ export default function FirstIntakeScreen() {
       <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView ref={scrollRef} onFocus={onInputFocus} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           {keyboardSpacerHeight > 0 ? <View style={{ height: keyboardSpacerHeight }} /> : null}
+          <Text style={s.eyebrow}>Bước {stepIndex+1}/{steps.length} · {stepIndex} bước đã nhập</Text>
           <View style={s.progressTrack}><View style={[s.progressFill, { width: `${Math.round(((stepIndex + 1) / steps.length) * 100)}%` }]} /></View>
           {step === 'lesion' && (
             <>
@@ -227,15 +243,10 @@ export default function FirstIntakeScreen() {
             <>
               <Text style={s.eyebrow}>ẢNH TỔN THƯƠNG</Text>
               <Text style={s.title}>Chụp hoặc tải ảnh tổn thương của bạn lên</Text>
-              <Pressable accessibilityRole="button" onPress={() => void choosePhoto('camera')} style={s.photoArea}>
-                <View style={s.cameraMark}><Text style={s.cameraMarkText}>▣</Text></View>
-                <Text style={s.photoTitle}>Chụp ảnh bằng camera</Text>
-                <Text style={s.photoHint}>Chụp vùng gốc, đủ sáng, lấy cả vùng da lành xung quanh để so sánh kích thước.</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => void choosePhoto('library')} style={s.outlineButton}><Text style={s.outlineText}>Chọn từ thư viện ảnh</Text></Pressable>
-              <View style={s.photoRow}>
-                {photos.map((asset, index) => <Image key={`${asset.uri}-${index}`} source={{ uri: asset.uri }} style={s.photoThumb} />)}
-                <Pressable accessibilityRole="button" onPress={() => void choosePhoto('library')} style={s.addPhoto}><Text style={s.addPhotoText}>＋</Text></Pressable>
+              <Text style={s.photoHint}>Chụp vùng gốc, đủ sáng, lấy cả vùng da lành xung quanh để so sánh kích thước.</Text>
+              <View style={[s.photoRow,{flexWrap:'wrap'}]}>
+                {photos.map((asset,index)=><ImageThumbnail key={asset.uri} uri={asset.uri} label={'ảnh '+(index+1)} remove={()=>setPhotos(current=>current.filter(item=>item!==asset))}/>)}
+                {photos.length<10 && <ImageUploader onPick={choosePhoto}/>}
               </View>
             </>
           )}
@@ -291,6 +302,7 @@ export default function FirstIntakeScreen() {
                 <Text style={s.resultTitle}>{highRisk ? 'Tổn thương có dấu hiệu nặng lên' : 'Đã hoàn thành phần khai báo ban đầu'}</Text>
                 <Text style={s.resultText}>{highRisk ? 'Nếu có khó thở, chóng mặt hoặc sưng nhanh vùng mặt và cổ, hãy tìm trợ giúp y tế ngay.' : 'Nhấn Tạo bệnh án để lưu các thông tin đã khai báo và tiếp tục hoàn thiện hồ sơ.'}</Text>
               </View>
+              {summary.map(([key,title,value])=><ReviewSection key={key} title={title} value={value} edit={recordCreated||saving?undefined:()=>{setReturnToReview(true);go(key)}}/>)}
               {highRisk && (
                 <>
                   <Text style={s.riskLabel}>CĂN CỨ CẢNH BÁO</Text>
@@ -310,6 +322,10 @@ export default function FirstIntakeScreen() {
           ) : null}
         </ScrollView>
         <View style={s.bottom}>
+          {!recordCreated && <Pressable accessibilityRole="button" disabled={saving} style={[s.secondaryAction,{minHeight:48}]} onPress={()=>{
+            setReturnToReview(false);
+            if(stepIndex)go(steps[stepIndex-1]);else if(router.canGoBack())router.back();else router.replace('/');
+          }}><Text style={s.secondaryActionText}>{stepIndex?'← Quay lại':'Thoát'}</Text></Pressable>}
           {step === 'result' && highRisk ? (
             <>
               <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=b%E1%BB%87nh+vi%E1%BB%87n+g%E1%BA%A7n+%C4%91%C3%A2y')} style={[s.button, s.dangerButton]}>
@@ -340,77 +356,77 @@ function Input({ label, ...props }: { label: string } & React.ComponentProps<typ
   return <View style={s.inputField}><Text style={s.inputLabel}>{label}</Text><TextInput {...props} placeholderTextColor="#697679" style={s.input} /></View>;
 }
 
-const teal = '#21828B';
+const teal = '#1764C0';
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 20 },
+  content: { flexGrow: 1, maxWidth:720, alignSelf:'center',width:'100%', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 20 },
   progressTrack: { height: 4, borderRadius: 4, backgroundColor: '#E4E7E6', marginBottom: 20 },
   progressFill: { height: '100%', borderRadius: 4, backgroundColor: teal },
-  eyebrow: { color: '#197D86', fontSize: 11, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 14 },
-  title: { color: '#0E181B', fontSize: 22, lineHeight: 31, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 20 },
+  eyebrow: { color: '#1764C0', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 14 },
+  title: { color: '#0E181B', fontSize: 22, lineHeight: 31, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 20 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  badge: { color: '#1D6068', backgroundColor: '#E5F2F2', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 10, fontFamily: 'BeVietnamPro_700Bold' },
-  newBadge: { color: '#C84A40', backgroundColor: '#FCE9E7', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 10, fontFamily: 'BeVietnamPro_700Bold' },
+  badge: { color: '#1D6068', backgroundColor: '#E5F2F2', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold' },
+  newBadge: { color: '#C84A40', backgroundColor: '#FCE9E7', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold' },
   choice: { minHeight: 96, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E1E5E3', borderRadius: 14, marginBottom: 10, padding: 10, gap: 14 },
-  selected: { borderColor: teal, backgroundColor: '#EFF7F7' },
+  selected: { borderColor: teal, backgroundColor: '#EDF5FF' },
   choiceThumb: { width: 70, height: 70, borderRadius: 9, backgroundColor: '#D9D8D3', alignItems: 'center', justifyContent: 'center' },
   choiceThumbText: { color: '#7B8989', fontSize: 28 },
   choiceCopy: { flex: 1 },
-  choiceTitle: { color: '#11191C', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
+  choiceTitle: { color: '#172B4D', fontSize: 16, fontFamily: 'BeVietnamPro_600SemiBold' },
   choiceDetail: { color: '#344143', fontSize: 12, lineHeight: 17, marginTop: 3 },
-  photoArea: { height: 310, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9CCFD1', borderRadius: 16, backgroundColor: '#F1F7F7', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
+  photoArea: { height: 310, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9CCFD1', borderRadius: 16, backgroundColor: '#F1F7F7', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   cameraMark: { width: 52, height: 52, borderRadius: 14, backgroundColor: teal, alignItems: 'center', justifyContent: 'center', marginBottom: 15 },
   cameraMarkText: { color: '#FFFFFF', fontSize: 27 },
-  photoTitle: { color: '#11191C', fontSize: 15, fontFamily: 'BeVietnamPro_700Bold' },
+  photoTitle: { color: '#172B4D', fontSize: 15, fontFamily: 'BeVietnamPro_600SemiBold' },
   photoHint: { color: '#39484A', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
   outlineButton: { minHeight: 50, borderWidth: 1, borderColor: '#D8E1E1', borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  outlineText: { color: '#172528', fontSize: 14, fontFamily: 'BeVietnamPro_600SemiBold' },
+  outlineText: { color: '#172B4D', fontSize: 14, fontFamily: 'BeVietnamPro_600SemiBold' },
   photoRow: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
   photoThumb: { width: 64, height: 64, borderRadius: 7 },
   addPhoto: { width: 64, height: 64, borderRadius: 7, borderWidth: 1, borderStyle: 'dashed', borderColor: '#D8E1E1', alignItems: 'center', justifyContent: 'center' },
   addPhotoText: { fontSize: 25, color: '#183338' },
   durationRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
   durationOption: { flex: 1, minHeight: 86, borderWidth: 1, borderColor: '#E0E5E3', borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  durationTitle: { color: '#11191C', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
+  durationTitle: { color: '#172B4D', fontSize: 16, fontFamily: 'BeVietnamPro_600SemiBold' },
   smallText: { color: '#152428', fontSize: 12, fontFamily: 'BeVietnamPro_500Medium' },
-  question: { color: '#101A1D', fontSize: 16, lineHeight: 23, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 14 },
+  question: { color: '#101A1D', fontSize: 16, lineHeight: 23, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 14 },
   option: { minHeight: 52, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 12, justifyContent: 'center', paddingHorizontal: 15, marginBottom: 9 },
-  optionText: { color: '#172528', fontSize: 14, fontFamily: 'BeVietnamPro_500Medium' },
+  optionText: { color: '#172B4D', fontSize: 14, fontFamily: 'BeVietnamPro_500Medium' },
   branchNote: { backgroundColor: '#F4F1EC', borderRadius: 12, padding: 14, marginTop: 20 },
   noteText: { color: '#26383A', fontSize: 13, lineHeight: 19 },
   compareRow: { flexDirection: 'row', gap: 9 },
   compareHalf: { flex: 1 },
-  compareCaption: { color: '#197D86', fontSize: 12, fontFamily: 'BeVietnamPro_500Medium', marginBottom: 7 },
+  compareCaption: { color: '#1764C0', fontSize: 12, fontFamily: 'BeVietnamPro_500Medium', marginBottom: 7 },
   emptyPrevious: { height: 145, borderRadius: 11, backgroundColor: '#D7D6D1', alignItems: 'center', justifyContent: 'center' },
   emptyCurrent: { height: 145, borderRadius: 11, borderWidth: 1, borderColor: teal, backgroundColor: '#D7D6D1', alignItems: 'center', justifyContent: 'center' },
   compareImage: { height: 145, width: '100%', borderRadius: 11, borderWidth: 1, borderColor: teal },
-  placeholderText: { color: '#5D6867', fontSize: 11, textAlign: 'center' },
+  placeholderText: { color: '#5D6867', fontSize: 12, textAlign: 'center' },
   comparePrompt: { backgroundColor: '#F0F6F6', borderRadius: 12, padding: 14, marginTop: 13, marginBottom: 12 },
   dangerSelected: { borderColor: '#D74236', backgroundColor: '#FFF3F2' },
   inputField: { marginBottom: 13 },
-  inputLabel: { color: '#172528', fontSize: 11, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 7 },
+  inputLabel: { color: '#172B4D', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 7 },
   input: { minHeight: 50, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 12, paddingHorizontal: 14, color: '#182729', fontSize: 13 },
   reactionBox: { backgroundColor: '#F4F1EC', borderRadius: 12, padding: 12, marginTop: 4 },
   reactionQuestion: { color: '#152427', fontSize: 13, lineHeight: 19, marginBottom: 10 },
   reactionRow: { flexDirection: 'row', gap: 7 },
-  reactionOption: { flex: 1, minHeight: 37, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  reactionOption: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: '#E1E6E4', borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   resultCard: { borderRadius: 17, padding: 20, marginTop: 10 },
   resultDanger: { backgroundColor: '#C83D2E' },
   resultCalm: { backgroundColor: teal },
-  resultKicker: { color: '#FFFFFF', fontSize: 11, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 12 },
-  resultTitle: { color: '#FFFFFF', fontSize: 23, lineHeight: 30, fontFamily: 'BeVietnamPro_700Bold', marginBottom: 12 },
+  resultKicker: { color: '#FFFFFF', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 12 },
+  resultTitle: { color: '#FFFFFF', fontSize: 23, lineHeight: 30, fontFamily: 'BeVietnamPro_600SemiBold', marginBottom: 12 },
   resultText: { color: '#FFFFFF', fontSize: 14, lineHeight: 21 },
-  riskLabel: { color: '#243034', fontSize: 11, fontFamily: 'BeVietnamPro_700Bold', marginTop: 22, marginBottom: 9 },
+  riskLabel: { color: '#243034', fontSize: 12, fontFamily: 'BeVietnamPro_600SemiBold', marginTop: 22, marginBottom: 9 },
   riskReason: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderWidth: 1, borderColor: '#E3E6E4', borderRadius: 11, marginBottom: 8, paddingHorizontal: 13, gap: 10 },
   riskDot: { color: '#D44235', fontSize: 13 },
-  riskReasonText: { color: '#172528', fontSize: 13, flex: 1 },
+  riskReasonText: { color: '#172B4D', fontSize: 13, flex: 1 },
   error: { color: '#B7392F', marginTop: 12, fontSize: 13 },
   recordFallback: { borderWidth: 1, borderColor: teal, borderRadius: 10, padding: 12, marginTop: 10 },
   recordFallbackText: { color: teal, fontSize: 13, fontFamily: 'BeVietnamPro_600SemiBold' },
-  bottom: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
-  button: { height: 55, borderRadius: 12, backgroundColor: teal, alignItems: 'center', justifyContent: 'center' },
+  bottom: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },
+  button: { minHeight: 50, borderRadius: 12, backgroundColor: teal, alignItems: 'center', justifyContent: 'center' },
   dangerButton: { backgroundColor: '#C83D2E' },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_700Bold' },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_600SemiBold' },
   secondaryAction: { minHeight: 36, alignItems: 'center', justifyContent: 'center', marginTop: 5 },
-  secondaryActionText: { color: '#197D86', fontSize: 13, fontFamily: 'BeVietnamPro_500Medium' },
+  secondaryActionText: { color: '#1764C0', fontSize: 13, fontFamily: 'BeVietnamPro_500Medium' },
 });

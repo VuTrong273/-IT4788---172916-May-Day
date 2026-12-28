@@ -1,3 +1,4 @@
+import { today } from '../event-time';
 export type Uas7ScoreDraft = {
   scoreDate: string;
   iss7: string;
@@ -28,6 +29,7 @@ export function validateUas7ScoreDraft(
   if (!isValidUas7Date(draft.scoreDate)) {
     errors.scoreDate = 'Nhập ngày hợp lệ theo định dạng YYYY-MM-DD.';
   }
+  if (!errors.scoreDate && draft.scoreDate > today()) errors.scoreDate = 'Ngày ghi nhận không được vượt quá ngày hiện tại.';
   if (!['0', '1', '2', '3'].includes(draft.iss7)) {
     errors.iss7 = 'Chọn điểm ngứa từ 0 đến 3.';
   }

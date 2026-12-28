@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Panel } from '@/components/ui/panel';
@@ -427,7 +428,7 @@ function TemplateBuilder({
       <Button variant="quiet" onClick={onBack}>
         ← Danh sách mẫu phiếu
       </Button>
-      <PageHeader
+      <PageHeader icon="template"
         eyebrow={`THIẾT KẾ MẪU · ${templateId}`}
         title={label(template.data.name)}
         showTitle
@@ -616,28 +617,47 @@ function TemplateBuilder({
 export function TemplatesPage() {
   const [selected, setSelected] = useState('');
   const [active, setActive] = useState('');
+  const [grid, setGrid] = useState(true);
   return selected ? (
     <TemplateBuilder templateId={selected} onBack={() => setSelected('')} />
   ) : (
     <div className="templates-page">
-      <PageHeader
+      <PageHeader icon="template"
         eyebrow="BIỂU MẪU KHÁM BỆNH"
         title="Mẫu phiếu"
         description="Tạo mẫu khám và thiết kế các phần, câu hỏi, lựa chọn theo nhu cầu chuyên môn."
       />
       <ResourcePanel
         key={active}
-        title="Danh sách mẫu phiếu"
+        title="Thư viện mẫu phiếu"
         path="/templates"
         listPath={`/templates/all${active ? `?is_active=${active}` : ''}`}
         fields={templateFields}
         paginated
         pageSize={4}
-        toolbar={<label className="template-status-filter"><span>Trạng thái</span>
+        renderCard={grid ? row => (
+          <>
+            <div className="template-meta">
+              <span><Icon name="template" size={21} /></span>
+              <span className={`template-status${String(row.is_active) === '1' ? ' is-active' : ''}`}>
+                {String(row.is_active) === '1' ? 'Hoạt động' : 'Ngừng sử dụng'}
+              </span>
+            </div>
+            <h3>{label(row.name)}</h3>
+            <p>{label(row.code_template)} · Phiên bản {label(row.version)}</p>
+          </>
+        ) : undefined}
+        toolbar={<>
+          <div role="group" aria-label="Kiểu hiển thị" className="view-switch">
+            <button type="button" title="Dạng thẻ" aria-label="Dạng thẻ" aria-pressed={grid} onClick={() => setGrid(true)}><Icon name="dashboard" size={17} /></button>
+            <button type="button" title="Dạng bảng" aria-label="Dạng bảng" aria-pressed={!grid} onClick={() => setGrid(false)}><Icon name="menu" size={17} /></button>
+          </div>
+          <label className="template-status-filter"><span>Trạng thái</span>
           <select value={active} onChange={(event) => setActive(event.target.value)}>
             <option value="">Tất cả</option><option value="1">Hoạt động</option><option value="0">Ngừng sử dụng</option>
           </select>
-        </label>}
+          </label>
+        </>}
         columns={[
           { key: 'code_template', label: 'MÃ MẪU' },
           { key: 'name', label: 'TÊN MẪU' },
@@ -654,6 +674,7 @@ export function TemplatesPage() {
             permission={['GET', `/templates/${row.code_template}`]}
             size="small"
             variant="quiet"
+            icon={<Icon name="settings" size={15} />}
             onClick={() => setSelected(String(row.code_template))}
           >
             Thiết kế

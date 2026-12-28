@@ -1,0 +1,50 @@
+import React from 'react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {Alert} from 'react-native';
+import {LesionDetails} from '@/features/lesion-tracking/lesion-details';
+import {lesionDetailsApi} from '@/features/lesion-tracking/lesion-details-api';
+import {imageAttachmentsApi} from '@/features/records/image-attachments-api';
+import {chooseImages} from '@/features/records/record-image-workflows';
+import type {Session} from '@/features/auth/session';
+
+jest.mock('@/components/ui/app-icon',()=>({AppIcon:()=>null}));
+jest.mock('@/features/auth/permissions',()=>({canAccess:()=>true}));
+jest.mock('@/features/records/record-image-workflows',()=>({chooseImages:jest.fn(),appendImage:jest.fn()}));
+jest.mock('@/features/records/image-attachments-api',()=>({validateImageSelection:()=>null,imageAttachmentsApi:{uploadOne:jest.fn()}}));
+jest.mock('@/features/lesion-tracking/lesion-details-api',()=>({lesionDetailsApi:{
+  photos:jest.fn().mockResolvedValue([]),locations:jest.fn().mockResolvedValue([]),createPhoto:jest.fn()
+}}));
+const press=async(label:string)=>fireEvent.press(screen.getByText(label));
+test('retains a location across collapse and reuses an uploaded attachment on retry',async()=>{
+  const onDirty=jest.fn();
+  await render(<LesionDetails session={{} as Session} episodeId="5" canEdit onDirty={onDirty}/>);
+  await press('Vị trí tổn thương');
+  await fireEvent.changeText(screen.getByLabelText('Tên vị trí tổn thương'),'Cẳng tay');
+  await press('Vị trí tổn thương');
+  await press('Vị trí tổn thương');
+  expect(screen.getByDisplayValue('Cẳng tay')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Tên vị trí tổn thương'),'');
+  await press('Vị trí tổn thương');
+  jest.mocked(chooseImages).mockResolvedValue({assets:[{uri:'file:///local.jpg',width:32,height:32}]});
+  jest.mocked(imageAttachmentsApi.uploadOne).mockResolvedValue({id:'71'});
+  jest.mocked(lesionDetailsApi.createPhoto).mockRejectedValueOnce(new Error('Không gắn được ảnh'));
+  await press('Thêm ảnh');
+  await press('Chọn từ thư viện');
+  await press('Tiếp tục');
+  await fireEvent.press(screen.getByLabelText('Giảm Mức ngứa (0–10)'));
+  expect(screen.getByText('0/10')).toBeTruthy();
+  await press('Quay lại');
+  await press('Tiếp tục');
+  expect(screen.getByText('0/10')).toBeTruthy();
+  const alert=jest.spyOn(Alert,'alert').mockImplementation(()=>{});
+  await press('Hủy');
+  expect(alert).toHaveBeenCalledWith('Bạn có thông tin chưa được lưu.',undefined,expect.any(Array));
+  alert.mockRestore();
+  await press('Xác nhận');
+  await press('Lưu ghi nhận');
+  await waitFor(()=>expect(screen.getByText('Không gắn được ảnh')).toBeTruthy());
+  await press('Thử gắn lại ảnh đã tải');
+  expect(imageAttachmentsApi.uploadOne).toHaveBeenCalledTimes(1);
+  expect(lesionDetailsApi.createPhoto).toHaveBeenCalledTimes(2);
+  expect(lesionDetailsApi.createPhoto).toHaveBeenLastCalledWith(expect.anything(),expect.objectContaining({attachment_id:'71',itch_score:0,pain_score:null}));
+},20000);

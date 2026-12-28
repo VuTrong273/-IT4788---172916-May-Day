@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: appColors.surface,
     padding: 18,
-    shadowColor: "#A62F3D",
+    shadowColor: "#B91C1C",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0,
     shadowRadius: 8,

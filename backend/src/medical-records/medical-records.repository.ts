@@ -122,7 +122,7 @@ export class MedicalRecordsRepository implements OnModuleDestroy {
       Pick<MedicalRecord, 'medical_record_id' | 'assigned_doctor_id' | 'status'>
     >(
       `UPDATE medical_records SET status = 'in_progress', assigned_doctor_id = $2,
-              updated_at = clock_timestamp()
+              accepted_at = clock_timestamp(), updated_at = clock_timestamp()
        WHERE medical_record_id = $1 AND status = 'pending' AND assigned_doctor_id IS NULL
        RETURNING medical_record_id, assigned_doctor_id, status`,
       [id, doctorId],

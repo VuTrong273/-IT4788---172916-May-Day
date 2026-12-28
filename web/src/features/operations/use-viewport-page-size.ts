@@ -11,6 +11,11 @@ export function useViewportPageSize(enabled: boolean, toolbarSelector: string, e
     const toolbar = page.querySelector<HTMLElement>(toolbarSelector);
     const panelHeader = page.querySelector<HTMLElement>('.ops-resource .panel__header');
     const measure = () => {
+      // Auto-height pages must not resize their own query in response to new rows.
+      if (window.matchMedia('(max-width: 992px), (max-height: 720px)').matches) {
+        setPageSize(10);
+        return;
+      }
       const panel = page.querySelector<HTMLElement>('.ops-resource');
       const firstRow = page.querySelector<HTMLElement>('.data-table tbody tr');
       if (!panel || !firstRow) return;

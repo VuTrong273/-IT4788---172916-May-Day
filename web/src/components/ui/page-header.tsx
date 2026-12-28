@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { Icon, type IconName } from './icon';
 
-export function PageHeader({ eyebrow, title, description, actions, showTitle = false }: {
+export function PageHeader({ icon, eyebrow, title, description, actions, showTitle = true }: {
+  icon?: IconName;
   eyebrow?: string;
   title: string;
   description?: string;
@@ -11,6 +13,7 @@ export function PageHeader({ eyebrow, title, description, actions, showTitle = f
 
   return (
     <header className={`page-header${showTitle ? '' : ' page-header--compact'}`}>
+      {icon && <span className="page-symbol" data-icon={icon}><Icon name={icon} size={24} /></span>}
       <div className="page-header__copy">
         {showTitle && eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
         <h1 className={showTitle ? undefined : 'sr-only'}>{title}</h1>

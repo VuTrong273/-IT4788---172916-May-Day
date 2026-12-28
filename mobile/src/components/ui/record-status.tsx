@@ -11,5 +11,5 @@ export function RecordStatus({ status }: { status: MedicalRecordStatus }) {
 const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, alignSelf: 'flex-start' },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  label: { fontSize: 11, fontWeight: '600' },
+  label: { fontSize: 12, fontWeight: '500' },
 });
