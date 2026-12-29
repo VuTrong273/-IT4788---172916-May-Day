@@ -115,6 +115,6 @@ const styles = StyleSheet.create({
   selectedDayText: { color: appColors.surface, fontWeight: '800' },
   disabledDay: { color: appColors.border },
   actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, gap: 8 },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  actionText: { color: appColors.primary, fontSize: 14, fontWeight: '700' },
+  action: { flex: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: appColors.primary },
+  actionText: { color: appColors.primary, fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });

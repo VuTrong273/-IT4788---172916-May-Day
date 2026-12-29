@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { useAuth } from '@/features/auth/auth-context';
+import { roleFromId } from '@/features/auth/auth-types';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Panel } from '@/components/ui/panel';
@@ -389,9 +391,11 @@ function QuestionEditor({
 
 function TemplateBuilder({
   templateId,
+  readOnly,
   onBack,
 }: {
   templateId: string;
+  readOnly: boolean;
   onBack: () => void;
 }) {
   const api = useApi();
@@ -428,11 +432,11 @@ function TemplateBuilder({
       <Button variant="quiet" onClick={onBack}>
         ← Danh sách mẫu phiếu
       </Button>
-      <PageHeader icon="template"
-        eyebrow={`THIẾT KẾ MẪU · ${templateId}`}
+      <PageHeader
+        eyebrow={`${readOnly ? 'CHI TIẾT MẪU' : 'THIẾT KẾ MẪU'} · ${templateId}`}
         title={label(template.data.name)}
         showTitle
-        description="Sắp xếp các phần, câu hỏi và lựa chọn. Mẫu đã có bệnh án sẽ được bảo vệ khỏi thay đổi cấu trúc."
+        description={readOnly ? 'Xem các phần, câu hỏi và lựa chọn trong mẫu phiếu.' : 'Sắp xếp các phần, câu hỏi và lựa chọn. Mẫu đã có bệnh án sẽ được bảo vệ khỏi thay đổi cấu trúc.'}
         actions={
           <Button permission={['POST', `/templates/${templateId}/sections`]}
             disabled={template.loading || Boolean(template.error)}
@@ -570,7 +574,7 @@ function TemplateBuilder({
         ))
       ) : (
         <div className="ops-state">
-          Mẫu chưa có phần nào. Thêm phần để bắt đầu thiết kế.
+          Mẫu chưa có phần nào.{!readOnly && ' Thêm phần để bắt đầu thiết kế.'}
         </div>
       )}
       {sectionEditor ? (
@@ -615,17 +619,19 @@ function TemplateBuilder({
 }
 
 export function TemplatesPage() {
+  const { session } = useAuth();
+  const readOnly = !session || roleFromId(session.user) !== 'admin';
   const [selected, setSelected] = useState('');
   const [active, setActive] = useState('');
   const [grid, setGrid] = useState(true);
   return selected ? (
-    <TemplateBuilder templateId={selected} onBack={() => setSelected('')} />
+    <TemplateBuilder templateId={selected} readOnly={readOnly} onBack={() => setSelected('')} />
   ) : (
     <div className="templates-page">
       <PageHeader icon="template"
         eyebrow="BIỂU MẪU KHÁM BỆNH"
         title="Mẫu phiếu"
-        description="Tạo mẫu khám và thiết kế các phần, câu hỏi, lựa chọn theo nhu cầu chuyên môn."
+        description={readOnly ? 'Chọn một mẫu phiếu để xem nội dung chi tiết.' : 'Tạo mẫu khám và thiết kế các phần, câu hỏi, lựa chọn theo nhu cầu chuyên môn.'}
       />
       <ResourcePanel
         key={active}
@@ -677,7 +683,7 @@ export function TemplatesPage() {
             icon={<Icon name="settings" size={15} />}
             onClick={() => setSelected(String(row.code_template))}
           >
-            Thiết kế
+            {readOnly ? 'Xem chi tiết' : 'Thiết kế'}
           </Button>
         )}
       />

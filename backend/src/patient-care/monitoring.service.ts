@@ -5,6 +5,7 @@ import { DatabaseService, fail, success } from '../common/database.service.js';
 import { id, object, text } from '../common/validation.js';
 import {
   PatientAccessService,
+  checkPastDate,
   dateOnly,
   stringNumbers,
 } from './access.service.js';
@@ -38,10 +39,7 @@ export class MonitoringService {
   createScore(user: AuthenticatedUser, body: unknown) {
     const input = object(body);
     const scoreDate = dateOnly(input.score_date);
-    const today = new Date().toLocaleDateString('en-CA', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-    });
-    if (scoreDate > today) fail('2006', 'Cannot score a future date');
+    checkPastDate(scoreDate);
     const score = (value: unknown, code: string) => {
       if (
         (typeof value !== 'string' && typeof value !== 'number') ||

@@ -220,6 +220,31 @@ export function LesionDetails({
     });
   }
 
+  const locationButton = (
+    variant: "primary" | "secondary" | "delete" | "photo",
+    label: string,
+    action: () => void,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={action}
+      style={({ pressed }) => [
+        styles.locationButton,
+        variant === "photo" && styles.photoButton,
+        variant === "primary" && styles.primaryButton,
+        variant === "delete" && styles.deleteButton,
+        (pressed || busy) && { opacity: 0.6 },
+      ]}
+    >
+      <Text style={[
+        styles.locationLabel,
+        variant === "primary" && { color: appColors.surface },
+        variant === "delete" && { color: appColors.primaryDark },
+      ]}>{label}</Text>
+    </Pressable>
+  );
+
   const button = (label: string, action: () => void, key?: string) => (
     <Pressable
       key={key}
@@ -254,13 +279,13 @@ export function LesionDetails({
         <View key={location.location_id} style={styles.item}>
           <Text style={styles.title}>{location.body_part}</Text>
           {canEdit ? (
-            <View>
+            <View style={styles.locationActions}>
               {canAccess(
                 session,
                 "PATCH",
                 `/lesion-locations/${location.location_id}`,
               )
-                ? button("Đổi tên vị trí", () => {
+                ? locationButton("secondary", "Đổi tên vị trí", () => {
                     setEditingLocation(location.location_id);
                     setBodyPart(location.body_part);
                   })
@@ -271,7 +296,8 @@ export function LesionDetails({
                 `/lesion-locations/${location.location_id}`,
               )
                 ? confirmation === `location-${location.location_id}`
-                  ? button(
+                  ? locationButton(
+                      "delete",
                       "Xác nhận xóa vị trí và các mốc ảnh liên quan",
                       () =>
                         void run(async () => {
@@ -283,7 +309,7 @@ export function LesionDetails({
                             setLocationId(null);
                         }),
                     )
-                  : button("Xóa vị trí", () =>
+                  : locationButton("delete", "Xóa vị trí", () =>
                       setConfirmation(`location-${location.location_id}`),
                     )
                 : null}
@@ -299,7 +325,7 @@ export function LesionDetails({
           ? `/lesion-locations/${editingLocation}`
           : "/lesion-locations",
       ) ? (
-        <View>
+        <View style={styles.locationForm}>
           <TextInput
             accessibilityLabel="Tên vị trí tổn thương"
             placeholder="Ví dụ: cẳng tay trái"
@@ -308,7 +334,8 @@ export function LesionDetails({
             maxLength={100}
             style={styles.input}
           />
-          {button(
+          {locationButton(
+            "primary",
             editingLocation ? "Lưu tên vị trí" : "Thêm vị trí",
             () =>
               void run(async () => {
@@ -322,7 +349,7 @@ export function LesionDetails({
               }),
           )}
           {editingLocation
-            ? button("Hủy đổi tên", () => {
+            ? locationButton("secondary", "Hủy đổi tên", () => {
                 setEditingLocation(null);
                 setBodyPart("");
               })
@@ -458,6 +485,24 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   button: { backgroundColor:appColors.primarySoft,borderRadius:12,alignItems:"center",justifyContent:"center",padding: 10, minHeight: 48 },
+  locationActions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  locationForm: { gap: 10 },
+  locationButton: {
+    flexGrow: 1,
+    minWidth: 120,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: appColors.muted,
+    backgroundColor: appColors.surface,
+  },
+  photoButton: { flexBasis: 0, minWidth: 110, minHeight: 56 },
+  primaryButton: { backgroundColor: appColors.primary, borderColor: appColors.primary },
+  deleteButton: { backgroundColor: appColors.dangerSoft, borderColor: appColors.danger },
+  locationLabel: { fontSize: 16, fontWeight: "700", textAlign: "center", color: appColors.ink },
   action: { color: appColors.primary, fontWeight: "600" },
   input: {
     borderWidth: 1,

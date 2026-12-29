@@ -10,6 +10,7 @@ import { medicalRecordsApi, type AnswerInput, type MedicalRecordTemplate } from 
 import { imageAttachmentsApi, validateImageSelection, type ImageAttachment } from '@/features/records/image-attachments-api';
 import { appendImage, chooseImages } from '@/features/records/record-image-workflows';
 import { useCenteredKeyboardScroll } from '@/hooks/use-centered-keyboard-scroll';
+import { PhotoPreview } from '@/features/records/photo-preview';
 
 type Step = 'lesion' | 'photo' | 'duration' | 'compare' | 'triggers' | 'result';
 type Lesion = 'hives' | 'swelling' | 'both';
@@ -65,6 +66,13 @@ export default function FirstIntakeScreen() {
   const [step, setStep] = useState<Step>('lesion');
   const [lesion, setLesion] = useState<Lesion | null>(null);
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+  function removePhoto(index: number) {
+    setPreviewIndex(null);
+    setPhotos(current => current.filter((_, i) => i !== index));
+    setError('');
+  }
   const [duration, setDuration] = useState<Duration | null>(null);
   const [appearance, setAppearance] = useState<string | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -210,6 +218,19 @@ export default function FirstIntakeScreen() {
     router.replace({ pathname: '/record-form', params: { id: String(recordId) } });
   }
 
+  function goBack() {
+    setReturnToReview(false);
+    if (stepIndex > 0) {
+      go(steps[stepIndex - 1]);
+    } else if (first === '1') {
+      router.replace('/administrative-info');
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/home');
+    }
+  }
+
   async function continueStep() {
     if (step === 'lesion' && !lesion) { setError('Vui lòng chọn loại tổn thương.'); return; }
     if (step === 'duration' && (!duration || !appearance)) { setError('Vui lòng chọn thời gian triệu chứng.'); return; }
@@ -245,7 +266,7 @@ export default function FirstIntakeScreen() {
               <Text style={s.title}>Chụp hoặc tải ảnh tổn thương của bạn lên</Text>
               <Text style={s.photoHint}>Chụp vùng gốc, đủ sáng, lấy cả vùng da lành xung quanh để so sánh kích thước.</Text>
               <View style={[s.photoRow,{flexWrap:'wrap'}]}>
-                {photos.map((asset,index)=><ImageThumbnail key={asset.uri} uri={asset.uri} label={'ảnh '+(index+1)} remove={()=>setPhotos(current=>current.filter(item=>item!==asset))}/>)}
+                {photos.map((asset,index)=><ImageThumbnail key={asset.uri} uri={asset.uri} label={'ảnh '+(index+1)} remove={()=>removePhoto(index)}/>)}
                 {photos.length<10 && <ImageUploader onPick={choosePhoto}/>}
               </View>
             </>
@@ -253,7 +274,7 @@ export default function FirstIntakeScreen() {
 
           {step === 'duration' && (
             <>
-              <View style={s.headingRow}><Text style={s.eyebrow}>CẤP / MẠN NHÁNH CHÍNH</Text><Text style={s.badge}>APP</Text></View>
+              <Text style={s.eyebrow}>CẤP / MẠN NHÁNH CHÍNH</Text>
               <Text style={s.title}>Tình trạng của bạn đã kéo dài trên 6 tuần chưa?</Text>
               <View style={s.durationRow}>
                 <Pressable accessibilityRole="radio" accessibilityState={{ selected: duration === 'long' }} onPress={() => setDuration('long')} style={[s.durationOption, duration === 'long' && s.selected]}><Text style={s.durationTitle}>Rồi</Text><Text style={s.smallText}>≥ 6 tuần</Text></Pressable>
@@ -267,11 +288,18 @@ export default function FirstIntakeScreen() {
 
           {step === 'compare' && (
             <>
-              <View style={s.headingRow}><Text style={s.eyebrow}>ĐỐI CHIẾU ẢNH</Text><Text style={s.newBadge}>MỚI</Text></View>
+              <Text style={s.eyebrow}>ĐỐI CHIẾU ẢNH</Text>
               <Text style={s.title}>So sánh với ảnh lần trước của bạn</Text>
               <View style={s.compareRow}>
                 <View style={s.compareHalf}><Text style={s.compareCaption}>Ảnh trước</Text><View style={s.emptyPrevious}><Text style={s.placeholderText}>Chưa có ảnh trước</Text></View></View>
-                <View style={s.compareHalf}><Text style={s.compareCaption}>Hôm nay</Text>{photos[0] ? <Image source={{ uri: photos[0].uri }} style={s.compareImage} /> : <View style={s.emptyCurrent}><Text style={s.placeholderText}>Chưa thêm ảnh</Text></View>}</View>
+                <View style={s.compareHalf}>
+                  <Text style={s.compareCaption}>Hôm nay</Text>
+                  {photos[0] ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Xem ảnh hôm nay" onPress={() => setPreviewIndex(0)}>
+                      <Image source={{ uri: photos[0].uri }} style={s.compareImage} />
+                    </Pressable>
+                  ) : <View style={s.emptyCurrent}><Text style={s.placeholderText}>Chưa thêm ảnh</Text></View>}
+                </View>
               </View>
               <View style={s.comparePrompt}><Text style={s.noteText}>Bạn thấy tổn thương hôm nay so với lần trước thế nào?</Text></View>
               <Option value="Đỡ hơn" selected={comparison === 'better'} onPress={() => setComparison('better')} />
@@ -282,7 +310,7 @@ export default function FirstIntakeScreen() {
 
           {step === 'triggers' && (
             <>
-              <View style={s.headingRow}><Text style={s.eyebrow}>TIỀN SỬ DỊ NGUYÊN</Text><Text style={s.badge}>BA CẤP 3.1</Text></View>
+              <Text style={s.eyebrow}>TIỀN SỬ DỊ NGUYÊN</Text>
               <Text style={s.title}>Yếu tố nào bạn nghi ngờ gây ra đợt này?</Text>
               <Input label="THỨC ĂN" placeholder="Tôm biển — nổi sau 30 phút" value={food} onChangeText={setFood} onFocus={onInputFocus} maxLength={150} />
               <Input label="THUỐC" placeholder="Tên thuốc và thời gian từ lúc dùng..." value={medicine} onChangeText={setMedicine} onFocus={onInputFocus} maxLength={150} />
@@ -322,24 +350,30 @@ export default function FirstIntakeScreen() {
           ) : null}
         </ScrollView>
         <View style={s.bottom}>
-          {!recordCreated && <Pressable accessibilityRole="button" disabled={saving} style={[s.secondaryAction,{minHeight:48}]} onPress={()=>{
-            setReturnToReview(false);
-            if(stepIndex)go(steps[stepIndex-1]);else if(router.canGoBack())router.back();else router.replace('/');
-          }}><Text style={s.secondaryActionText}>{stepIndex?'← Quay lại':'Thoát'}</Text></Pressable>}
           {step === 'result' && highRisk ? (
             <>
               <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=b%E1%BB%87nh+vi%E1%BB%87n+g%E1%BA%A7n+%C4%91%C3%A2y')} style={[s.button, s.dangerButton]}>
                 <Text style={s.buttonText}>Xem cơ sở y tế gần nhất</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void finishIntake()} style={s.secondaryAction}><Text style={s.secondaryActionText}>{saving ? 'Đang tạo bệnh án...' : 'Tiếp tục khai báo bệnh án'}</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void finishIntake()} style={[s.button, s.backButton]}>
+                <Text style={[s.buttonText, s.backButtonText]}>{saving ? 'Đang tạo bệnh án...' : 'Tiếp tục khai báo bệnh án'}</Text>
+              </Pressable>
             </>
           ) : (
             <Pressable accessibilityRole="button" disabled={saving} onPress={() => void continueStep()} style={s.button}>
               <Text style={s.buttonText}>{saving ? 'Đang tạo bệnh án...' : step === 'result' ? 'Tạo bệnh án' : 'Tiếp tục'}</Text>
             </Pressable>
           )}
+          {!recordCreated && (
+            <Pressable accessibilityRole="button" disabled={saving} onPress={goBack} style={[s.button, s.backButton]}>
+              <Text style={[s.buttonText, s.backButtonText]}>Quay lại</Text>
+            </Pressable>
+          )}
         </View>
       </KeyboardAvoidingView>
+      {previewIndex !== null && photos[previewIndex] && (
+        <PhotoPreview photo={photos[previewIndex]} onClose={() => setPreviewIndex(null)} />
+      )}
     </SafeAreaView>
   );
 }
@@ -427,6 +461,6 @@ const s = StyleSheet.create({
   button: { minHeight: 50, borderRadius: 12, backgroundColor: teal, alignItems: 'center', justifyContent: 'center' },
   dangerButton: { backgroundColor: '#C83D2E' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'BeVietnamPro_600SemiBold' },
-  secondaryAction: { minHeight: 36, alignItems: 'center', justifyContent: 'center', marginTop: 5 },
-  secondaryActionText: { color: '#1764C0', fontSize: 13, fontFamily: 'BeVietnamPro_500Medium' },
+  backButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: teal },
+  backButtonText: { color: teal },
 });

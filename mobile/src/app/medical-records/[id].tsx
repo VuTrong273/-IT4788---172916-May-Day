@@ -24,6 +24,7 @@ import {
 } from "@/features/records/record-image-workflows";
 import {
   medicalRecordsApi,
+  receivingDoctorLabel,
   type AnswerInput,
   type MedicalRecord,
   type MedicalRecordAnswer,
@@ -33,6 +34,7 @@ import {
   type TemplateQuestion,
 } from "@/features/doctor/medical-records-api";
 import { getDemoRole } from "@/features/navigation/feature-routes";
+import { onsetDateError } from "@/features/records/history-date";
 import { canAccess } from "@/features/auth/permissions";
 import { DatePickerField } from "@/features/uas7/date-picker-field";
 import { validateRecordAnswer } from "@/features/doctor/record-answer-validation";
@@ -425,7 +427,7 @@ export default function MedicalRecordDetailScreen() {
       const reversed=reversedInterval(section.questions.filter(q=>q.type_question==='date' && isQuestionVisible(q,questionsById,drafts)).map(q=>({...q,answer_text:drafts[q.question_id]?.text})));
       for (const question of section.questions) {
         if (!isQuestionVisible(question, questionsById, drafts)) continue;
-        const validationError = question.question_id===reversed?'Thời điểm kết thúc phải sau hoặc bằng thời điểm bắt đầu.':validateRecordAnswer(question,drafts[question.question_id]?.text??'');
+        const validationError = question.question_id===reversed?'Thời điểm kết thúc phải sau hoặc bằng thời điểm bắt đầu.':onsetDateError(question.question_id, drafts[question.question_id]?.text) ?? validateRecordAnswer(question,drafts[question.question_id]?.text??'');
         if(validationError){
           setExpandedSectionId(section.section_id);
           setFieldError(question.question_id);
@@ -722,7 +724,9 @@ export default function MedicalRecordDetailScreen() {
           </Text>
           {role === "patient" ? (
             <Text style={styles.patientHeaderText}>
-              Điền tiếp hoặc xem lại câu trả lời của bạn.
+              {record && isPatientOwner
+                ? `${dateLabel(record.created_at)} · ${statusLabel(record.status)}\n${receivingDoctorLabel(record)}`
+                : "Điền tiếp hoặc xem lại câu trả lời của bạn."}
             </Text>
           ) : null}
         </View>
@@ -1309,7 +1313,7 @@ function TextButton({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={styles.cancelButton}
+      style={[styles.primaryButton, styles.cancelButton]}
     >
       <Text style={styles.cancelText}>{label}</Text>
     </Pressable>
@@ -1418,6 +1422,7 @@ const styles = StyleSheet.create({
   destructiveButton: { backgroundColor: "#B91C1C" },
   primaryText: { color: appColors.surface, fontSize: 14, fontWeight: "600" },
   cancelButton: {
+    backgroundColor: appColors.surface, borderWidth: 1.5, borderColor: appColors.primary,
     minHeight: 48,
     alignItems: "center",
     justifyContent: "center",

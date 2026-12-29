@@ -29,6 +29,7 @@ import {
   validateUas7ScoreDraft,
   type Uas7ValidationErrors,
 } from "@/features/uas7/uas7-validation";
+import { Uas7Photos } from "./uas7-photos";
 import { Uas7Trend } from "@/features/uas7/uas7-trend";
 import { fontSizes, typography } from "@/constants/typography";
 import {
@@ -156,6 +157,8 @@ export function Uas7Screen() {
   }>();
   const role = session ? getDemoRole(session.user) : null;
   const patient = role === "patient";
+  const [tab, setTab] = useState("Chấm điểm");
+  const [historyLimit, setHistoryLimit] = useState(7);
   const routePatientId = params.patientId ?? params.patient_id;
   const rawPatientId = Array.isArray(routePatientId)
     ? routePatientId[0]
@@ -457,6 +460,30 @@ export function Uas7Screen() {
           </>
         )}
 
+        {patient && (
+            <View accessibilityRole="tablist" style={styles.tabs}>
+              {["Chấm điểm", "Lịch sử", "Ảnh cũ"].map((label) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab === label }}
+                  onPress={() => setTab(label)}
+                  style={[styles.tab, tab === label && styles.activeTab]}
+                >
+                  <Text
+                    style={[styles.tabText, tab === label && styles.activeText]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+        )}
+        {patient && tab === "Ảnh cũ" ? (
+          <Uas7Photos key={session.user.user_id} session={session} />
+        ) : null}
+        {patient && tab === "Chấm điểm" ? (
+          <>
         {week && !weekLoading && !weekError && <View style={styles.recentCard}>
           <Text style={styles.recentTitle}>Tuần theo dõi · {displayDate(start)} – {displayDate(shiftDay(start,6))}</Text>
           <Text style={styles.sectionTitle}>{Number(week.completed_days)===0?'Chưa ghi nhận':week.week_score+' / 42 điểm'}</Text>
@@ -734,6 +761,10 @@ export function Uas7Screen() {
           </View>
         ) : null}
 
+          </>
+        ) : null}
+        {readOnly || tab === "Lịch sử" ? (
+          <>
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>Tổng điểm tuần</Text>
@@ -836,13 +867,24 @@ export function Uas7Screen() {
           ) : null}
           {!historyLoading &&
             !historyError &&
-            scores?.map((item) => (
+            scores?.slice(0, historyLimit).map((item) => (
               <RecordRow
                 key={`${item.score_date}-${item.medical_record_id}`}
                 item={item}
               />
             ))}
+              {!historyLoading && !historyError && scores && scores.length > historyLimit ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setHistoryLimit((limit) => limit + 7)}
+                  style={styles.secondaryButton}
+                >
+                  <Text style={styles.secondaryButtonText}>Xem thêm điểm cũ</Text>
+                </Pressable>
+              ) : null}
         </View>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -866,6 +908,28 @@ const styles = StyleSheet.create({
     paddingTop: 30,
     paddingBottom: 44,
   },
+  tabs: { flexDirection: "row", gap: 6, marginTop: 16 },
+  tab: {
+    flex: 1,
+    minHeight: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    backgroundColor: appColors.surface,
+    borderWidth: 1,
+    borderColor: appColors.border,
+  },
+  activeTab: {
+    backgroundColor: appColors.primary,
+    borderColor: appColors.primary,
+  },
+  tabText: {
+    color: appColors.ink,
+    fontSize: 15,
+    fontFamily: typography.bold,
+    textAlign: "center",
+  },
+  activeText: { color: appColors.surface },
   patientHeader: { padding: 16, borderRadius: 16, backgroundColor: appColors.surface, borderColor: appColors.border, borderWidth: 1 },
   patientHeaderEyebrow: {
     color: appColors.primary,

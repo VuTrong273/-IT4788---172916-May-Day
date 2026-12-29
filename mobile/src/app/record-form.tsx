@@ -6,6 +6,7 @@ import { usePreventRemove, router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCenteredKeyboardScroll } from '@/hooks/use-centered-keyboard-scroll';
+import { onsetDateError } from '@/features/records/history-date';
 
 import { useAuthenticatedSession } from '@/features/auth/use-authenticated-session';
 import { medicalRecordsApi, type AnswerInput, type MedicalRecordAnswer, type TemplateQuestion } from '@/features/doctor/medical-records-api';
@@ -113,7 +114,7 @@ export default function RecordFormScreen() {
   function check(q:TemplateQuestion){
     const d=drafts[q.question_id] ?? emptyDraft();
     if (q.is_required===1 && !payloadForQuestion(q,d)) return 'Vui lòng trả lời câu hỏi này trước khi tiếp tục.';
-    const invalid=validateRecordAnswer(q,d.text);
+    const invalid = onsetDateError(q.question_id, d.text) ?? validateRecordAnswer(q,d.text);
     if(invalid)return invalid;
     if(q.type_question==='date'){
       const dates=questions.filter(other=>other.type_question==='date' && !other.parent_question_id && sections.get(other.question_id)===sections.get(q.question_id)).map(other=>({...other,answer_text:drafts[other.question_id]?.text??stored.find(a=>a.question_id===other.question_id)?.answer_text}));
@@ -122,10 +123,12 @@ export default function RecordFormScreen() {
     return null;
   }
 
-  async function next() {
+  async function next(skip = false) {
     if (!session || saving) return;
     if (page) {
-      const problem=check(page.question);
+      const skipping = skip && page.question.is_required !== 1;
+      if (skipping) updateDraft(emptyDraft());
+      const problem = skipping ? null : check(page.question);
       if(problem){setError(problem);requestAnimationFrame(()=>scrollRef.current?.scrollToEnd());return}
       const seen=new Set(visited).add(page.question.question_id);
       setVisited(seen);
@@ -208,7 +211,6 @@ export default function RecordFormScreen() {
                   value={draft.text}
                 />
               ) : <Text style={s.help}>Câu hỏi này cần nhập trong trang chi tiết bệnh án.</Text>}
-              {page.question.is_required !== 1 ? <Text style={s.optional}>Có thể bỏ qua câu hỏi này.</Text> : null}
             </>
           ) : null}
           {hidden && <Text accessibilityLiveRegion="polite" style={s.help}>Câu trả lời phụ không còn áp dụng sẽ được giữ tạm khi chỉnh sửa và không gửi khi lưu.</Text>}
@@ -238,6 +240,17 @@ export default function RecordFormScreen() {
             >
               <Text style={s.buttonText}>{saving ? 'Đang lưu...' : review ? 'Lưu và hoàn tất' : !page ? 'Xem bệnh án' : index === pages.length - 1 || returnToReview ? 'Xác nhận' : 'Tiếp tục'}</Text>
             </Pressable>
+            {page && page.question.is_required !== 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={() => void next(true)}
+                style={[s.button, s.secondaryButton, saving && s.disabled]}
+              >
+                <Text style={[s.buttonText, s.secondaryText]}>Bỏ qua câu hỏi</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -262,7 +275,8 @@ const s = StyleSheet.create({
   optionText: { flex: 1, color: '#172B4D', fontSize: 15, fontFamily: 'BeVietnamPro_500Medium' },
   input: { minHeight: 56, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 15, color: '#172B4D', fontSize: 16, fontFamily: 'BeVietnamPro_400Regular' },
   multiline: { minHeight: 145, paddingTop: 14, textAlignVertical: 'top' },
-  optional: { color: '#647477', fontSize: 12, marginTop: 10 },
+  secondaryButton: { marginTop: 10, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#21828B' },
+  secondaryText: { color: '#21828B' },
   error: { color: '#B7392F', fontSize: 13, lineHeight: 19, marginTop: 14 },
   emptyBox: { paddingTop: 30 },
   bottom: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, backgroundColor: '#FFFFFF' },

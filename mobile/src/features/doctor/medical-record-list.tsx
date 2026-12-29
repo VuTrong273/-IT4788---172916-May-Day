@@ -10,6 +10,7 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { RecordStatus } from '@/components/ui/record-status';
 import {
   medicalRecordsApi,
+  receivingDoctorLabel,
   type MedicalRecordListItem,
   type MedicalRecordStatus,
   type PatientHistoryItem,
@@ -41,6 +42,7 @@ function RecordCard({
   clinicalFocus,
   compact = false,
   patientView = false,
+  doctorLabel,
 }: {
   id: number;
   patientId: number;
@@ -52,11 +54,12 @@ function RecordCard({
   clinicalFocus?: 'lab' | 'prescription' | 'results';
   compact?: boolean;
   patientView?: boolean;
+  doctorLabel?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Mở bệnh án ${id}${patientName ? ` của ${patientName}` : ''}, ${statusLabel(status)}`}
+      accessibilityLabel={`Mở bệnh án ${id}${patientName ? ` của ${patientName}` : ''}, ${statusLabel(status)}${doctorLabel ? ', ' + doctorLabel : ''}`}
       onPress={() => router.push(clinicalFocus
         ? { pathname: '/feature/[slug]', params: { slug: clinicalFocus === 'results' ? 'my-results' : clinicalFocus === 'lab' ? 'lab-requests' : 'prescriptions', medicalRecordId: String(id) } }
         : { pathname: '/medical-records/[id]', params: { id: String(id) } })}
@@ -66,6 +69,7 @@ function RecordCard({
         <RecordStatus status={status} />
       </View>
       <Text style={styles.cardDetail}>{patientView ? `Tạo ngày ${dateLabel(createdAt)}` : `Bệnh án #${id}${compact && patientPhone ? ` · ${patientPhone}` : ` · Mã bệnh nhân ${patientId}`}`}</Text>
+      {doctorLabel ? <Text style={styles.cardDetail}>{doctorLabel}</Text> : null}
       {!compact && patientPhone ? <Text style={styles.patientIdDetail}>SĐT {patientPhone}</Text> : null}
       {!compact && templateId ? <Text style={styles.templateLabel}>Mẫu phiếu · {templateId}</Text> : null}
       {!compact && !patientView ? <Text style={styles.date}>Tạo lúc {dateLabel(createdAt)}</Text> : null}
@@ -340,6 +344,8 @@ export function MedicalRecordList({
 
 export function MedicalRecordHistory({ session }: { session: Session }) {
   const [records, setRecords] = useState<PatientHistoryItem[]>([]);
+  const [completedOnly, setCompletedOnly] = useState(false);
+  const visibleRecords = completedOnly ? records.filter(record => record.status === 'completed') : records;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -379,11 +385,29 @@ export function MedicalRecordHistory({ session }: { session: Session }) {
           <Text style={styles.muted}>Bệnh án đã được tạo sẽ xuất hiện tại đây.</Text>
         </View>
       ) : null}
-      {!loading && !error ? [...records].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map((record) => (
+      {!loading && !error && records.length > 0 ? (
+        <View style={styles.filters}>
+          {[false, true].map(completed => (
+            <Pressable key={String(completed)} accessibilityRole="button"
+              accessibilityState={{ selected: completedOnly === completed }}
+              onPress={() => setCompletedOnly(completed)}
+              style={[styles.filterButton, completedOnly === completed && styles.filterSelected]}>
+              <Text style={[styles.filterText, completedOnly === completed && styles.filterTextSelected]}>
+                {completed ? 'Đã hoàn thành' : 'Tất cả'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {!loading && !error && records.length > 0 && !visibleRecords.length ? (
+        <View style={styles.message}><Text style={styles.muted}>Chưa có lần khám nào đã hoàn thành.</Text></View>
+      ) : null}
+      {!loading && !error ? [...visibleRecords].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map((record) => (
         <RecordCard
           key={record.medical_record_id}
           id={record.medical_record_id}
           patientId={session.user.user_id}
+          doctorLabel={receivingDoctorLabel(record)}
           status={record.status}
           createdAt={record.created_at}
           patientView

@@ -1,12 +1,13 @@
 import type pg from 'pg';
 import { fail } from '../common/database.service.js';
-import { dateOnly } from './access.service.js';
+import { checkPastDate, dateOnly } from './access.service.js';
 
 export function validateAnswerType(
   type: string,
   text: string | null,
   value: unknown,
   option: number | null,
+  questionId: string,
 ) {
   if (type === 'image') {
     if (
@@ -26,7 +27,10 @@ export function validateAnswerType(
         !Number.isFinite(Number(text)))
     )
       fail('2003', 'Expected a finite number');
-    if (type === 'date') dateOnly(text);
+    if (type === 'date') {
+      const date = dateOnly(text);
+      if (questionId.endsWith('_ONSET')) checkPastDate(date);
+    }
   } else if (type === 'checkbox') {
     if (
       !Array.isArray(value) ||

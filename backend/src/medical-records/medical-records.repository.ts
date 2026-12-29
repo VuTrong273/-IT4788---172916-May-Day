@@ -7,6 +7,7 @@ export interface MedicalRecord {
   medical_record_id: number;
   patient_id: number;
   assigned_doctor_id: number | null;
+  assigned_doctor_name?: string | null;
   created_by: number | null;
   template_id: string;
   status: RecordStatus;
@@ -95,9 +96,11 @@ export class MedicalRecordsRepository implements OnModuleDestroy {
 
   async findById(id: number): Promise<MedicalRecord | null> {
     const result = await this.pool.query<MedicalRecord>(
-      `SELECT medical_record_id, patient_id, assigned_doctor_id, created_by, template_id,
-              status, followup_active, instructions, completed_at, created_at, updated_at
-       FROM medical_records WHERE medical_record_id = $1`,
+      `SELECT r.medical_record_id, r.patient_id, r.assigned_doctor_id, r.created_by, r.template_id,
+              r.status, r.followup_active, r.instructions, r.completed_at, r.created_at, r.updated_at,
+              d.full_name AS assigned_doctor_name
+       FROM medical_records r LEFT JOIN users d ON d.user_id = r.assigned_doctor_id
+       WHERE r.medical_record_id = $1`,
       [id],
     );
     return result.rows[0] ?? null;

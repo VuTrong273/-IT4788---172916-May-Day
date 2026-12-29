@@ -20,7 +20,7 @@ export const featureRoutes: FeatureRoute[] = [
   {
     slug: 'my-medical-records',
     title: 'Bệnh án của tôi',
-    description: 'Theo dõi bệnh án và lịch sử khám.',
+    description: 'Xem các lần khám trước và bác sĩ tiếp nhận từng bệnh án.',
     roles: ['patient'],
   },
   {

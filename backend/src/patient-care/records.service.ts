@@ -119,7 +119,12 @@ export class PatientRecordsService {
     return this.db.transaction(async (tx) => {
       const { patientId, role } = await this.access.patient(tx, user, patient);
       const rows = await tx.query(
-        `SELECT medical_record_id,status,followup_active,instructions,created_at FROM medical_records WHERE patient_id=$1 ${role === 'doctor' ? 'AND assigned_doctor_id=$2' : ''} ORDER BY created_at DESC,medical_record_id DESC`,
+        `SELECT r.medical_record_id, r.status, r.followup_active, r.instructions, r.created_at,
+                r.assigned_doctor_id, d.full_name AS assigned_doctor_name
+         FROM medical_records r
+         LEFT JOIN users d ON d.user_id = r.assigned_doctor_id
+         WHERE r.patient_id=$1 ${role === 'doctor' ? 'AND r.assigned_doctor_id=$2' : ''}
+         ORDER BY r.created_at DESC, r.medical_record_id DESC`,
         role === 'doctor' ? [patientId, user.userId] : [patientId],
       );
       return success(rows.rows);
@@ -227,6 +232,7 @@ export class PatientRecordsService {
         answerText,
         answerValue,
         option,
+        question.question_id,
       );
       if (
         ['checkbox', 'select', 'radio'].includes(question.type_question) &&

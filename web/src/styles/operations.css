@@ -9,10 +9,10 @@
 .workspace--users .page-content {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   padding: 14px 24px;
 }
-.users-page { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.users-page { min-height: 100%; display: flex; flex-direction: column; }
 .users-page .page-header {
   flex-shrink: 0;
   margin-bottom: 12px;
@@ -1410,12 +1410,11 @@
 .workspace--labs-fit .page-content {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   padding-block: 14px;
 }
 .clinical-page--directory {
-  height: 100%;
-  min-height: 0;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -1444,8 +1443,7 @@
 .clinical-page--directory .ops-resource .data-table td { padding: 8px 12px; }
 .clinical-page--directory .ops-resource .table-footer { margin-top: auto; padding-top: 10px; }
 .clinical-page--selected {
-  height: 100%;
-  min-height: 0;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -1490,7 +1488,7 @@
 }
 .clinical-page--selected .ops-lab .ops-section-heading { flex-shrink: 0; margin-bottom: 8px; }
 .clinical-page--selected .ops-lab > .ops-help { flex-shrink: 0; margin: 0 0 8px; }
-.clinical-page--selected .ops-lab .data-table-wrap { min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.clinical-page--selected .ops-lab .data-table-wrap { min-height: 0; overflow: auto; }
 .clinical-page--selected .ops-lab .data-table th { padding: 8px 12px; }
 .clinical-page--selected .ops-lab .data-table td { padding: 8px 12px; }
 .clinical-page--selected .lab-item-pagination { flex-shrink: 0; margin-top: auto; padding-top: 8px; }
