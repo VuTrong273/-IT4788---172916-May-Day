@@ -50,7 +50,7 @@ export default function IntakeMapScreen() {
   const openSection = (slug: string) =>
     router.push({ pathname: '/intake/[branch]/[section]', params: { branch, section: slug } });
   const goSignup = () =>
-    router.push({ pathname: '/signup', params: { intake: config.duration } });
+    router.push({ pathname: '/identify', params: { intake: config.duration } });
 
   return (
     <AuthLayout

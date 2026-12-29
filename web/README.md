@@ -15,8 +15,6 @@ Mặc định Vite chuyển tiếp `/api/*` đến `http://localhost:3000`, phù
 VITE_API_URL=http://localhost:3000/api/v1
 ```
 
-Backend thầy mở ở `/teacher` và dùng phiên đăng nhập riêng. Khi chạy `npm run dev`, Vite chuyển tiếp `/teacher-api/*` tới `http://160.191.46.107:8090/*`; kết nối này đã được kiểm tra với endpoint công khai. Nếu triển khai web trên HTTPS, cần đặt `VITE_TEACHER_API_URL` thành URL HTTPS của backend thầy hoặc cấu hình reverse proxy `/teacher-api` tại máy chủ web. Backend của dự án vẫn dùng `/api/*` như cũ.
-
 Node.js cần phiên bản 22.12 trở lên. Build production bằng `npm run build`; kiểm tra kiểu bằng `npm run typecheck`.
 
 ## Cấu trúc

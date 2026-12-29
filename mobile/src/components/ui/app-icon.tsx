@@ -2,6 +2,11 @@ import { SymbolView } from 'expo-symbols';
 import { appColors } from '@/constants/app-theme';
 
 const symbols = {
+  camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  gallery: { ios: 'photo', android: 'photo_library', web: 'photo_library' },
+  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
+  down: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
+  up: { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' },
   home: { ios: 'house', android: 'home', web: 'home' },
   records: { ios: 'doc.text', android: 'description', web: 'description' },
   pending: { ios: 'clock', android: 'schedule', web: 'schedule' },
@@ -14,6 +19,7 @@ const symbols = {
   account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
   tracking: { ios: 'heart.text.clipboard', android: 'monitor_heart', web: 'monitor_heart' },
   permissions: { ios: 'checkmark.shield', android: 'shield', web: 'shield' },
+  notifications: { ios: 'bell', android: 'notifications', web: 'notifications' },
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   close: { ios: 'xmark', android: 'close', web: 'close' },

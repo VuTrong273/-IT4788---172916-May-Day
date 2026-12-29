@@ -2,8 +2,6 @@ import { useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -385,10 +383,7 @@ export function PatientWorkspace() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardAvoidingView}
-      >
+      <View style={styles.keyboardAvoidingView}>
       <ScrollView
         ref={setScrollView}
         contentContainerStyle={styles.content}
@@ -714,7 +709,7 @@ export function PatientWorkspace() {
           </View>
         )}
       </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

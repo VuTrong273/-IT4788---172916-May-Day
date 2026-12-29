@@ -1,3 +1,4 @@
+import { birthYearLimit } from '../common/event-time.js';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   PatientProfileRequiredError,
@@ -56,7 +57,7 @@ function parseProfileChanges(body: unknown): ProfileChanges {
       if (value !== null && typeof value !== 'number') {
         return profileError('2002', 'Invalid parameter type', HttpStatus.BAD_REQUEST);
       }
-      if (value !== null && (!Number.isInteger(value) || value < 1900 || value > 2100)) {
+      if (value !== null && (!Number.isInteger(value) || value < 1900 || value > birthYearLimit())) {
         return profileError('2003', 'Invalid parameter value', HttpStatus.BAD_REQUEST);
       }
       changes.year_of_birth = value;

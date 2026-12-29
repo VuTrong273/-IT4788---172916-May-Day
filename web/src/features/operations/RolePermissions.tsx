@@ -3,11 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/features/auth/auth-context";
 import { message, useApi, useData, type Row } from "./api";
-import { Alert } from "./shared";
+import { Alert, Confirm } from "./shared";
 import { describePermission, displayRole } from "./access-labels";
 
 export function RolePermissions() {
   const api = useApi();
+  const [review, setReview] = useState(false);
   const { can, refreshAccess } = useAuth();
   const roles = useData<Row[]>("/roles", []);
   const permissions = useData<Row[]>("/permissions", []);
@@ -147,6 +148,12 @@ export function RolePermissions() {
     !!(error || roles.error || permissions.error);
   return (
     <div className="role-permissions">
+      {review && <Confirm
+        title={`Cập nhật quyền · ${displayRole(role?.name)}`}
+        description={`Thêm ${[...selected].filter(id => !original.has(id)).length} quyền và gỡ ${[...original].filter(id => !selected.has(id)).length} quyền. Thay đổi áp dụng cho mọi tài khoản thuộc vai trò này.`}
+        onClose={() => setReview(false)}
+        onConfirm={save}
+      />}
       <aside className="access-role-list">
         <div className="access-role-list__title">
           <Icon name="users" size={17} />
@@ -199,6 +206,10 @@ export function RolePermissions() {
             <span>CHỨC NĂNG ĐƯỢC PHÉP</span>
             <h2>{role ? displayRole(role.name) : "Chưa có vai trò"}</h2>
           </div>
+          {role && !loading && !error && !roles.error && <div className="permission-stats" aria-live="polite">
+            <span><b>{selected.size}</b> Trực tiếp</span>
+            <span><b>{inherited.size}</b> Kế thừa</span>
+          </div>}
           <Button
             variant="secondary"
             size="small"
@@ -304,7 +315,7 @@ export function RolePermissions() {
           <Button
             icon={<Icon name="check" size={16} />}
             disabled={blocked || !dirty}
-            onClick={() => void save()}
+            onClick={() => setReview(true)}
           >
             {busy ? "Đang lưu…" : "Lưu phân quyền"}
           </Button>

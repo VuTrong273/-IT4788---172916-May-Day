@@ -40,10 +40,11 @@ export async function listMedicalRecords(session: Session, options: {
   page?: number;
   limit?: number;
   status?: RecordStatus;
+  signal?: AbortSignal;
 } = {}) {
   const params = new URLSearchParams({ page: String(options.page ?? 1), limit: String(options.limit ?? 20) });
   if (options.status) params.set('status', options.status);
-  return apiRequest<RecordListResponse>(`/medical_records/all?${params}`, { token: session.token });
+  return apiRequest<RecordListResponse>(`/medical_records/all?${params}`, { token: session.token, signal: options.signal });
 }
 
 export async function getMedicalRecord(session: Session, id: number, includeSummary = true) {

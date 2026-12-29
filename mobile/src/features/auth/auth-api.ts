@@ -67,7 +67,7 @@ function translatedFailure(error: unknown): Error {
       message = 'Mật khẩu hiện tại không đúng.';
       break;
     case '9903':
-      message = 'Máy chủ chưa gửi được email xác minh. Vui lòng báo quản trị viên kiểm tra cấu hình gửi thư.';
+      message = 'Chưa gửi được mã OTP đến email. Vui lòng thử lại sau. Nếu lỗi tiếp diễn, hãy liên hệ bộ phận hỗ trợ.';
       break;
     default:
       if (error.status === 401) {
@@ -110,6 +110,17 @@ async function authRequest<T extends { code?: unknown; message?: unknown }>(
     );
     return requireApiCode(response, ['1000'], `POST ${path}`);
   } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 502 &&
+      (path === '/auth/recovery-email' || path === '/auth/forgot-password')) {
+      throw new ApiRequestError({
+        kind: error.kind,
+        status: error.status,
+        apiCode: error.apiCode,
+        operation: error.operation,
+        retryable: true,
+        message: 'Chưa gửi được mã OTP đến email. Vui lòng thử lại sau. Nếu lỗi tiếp diễn, hãy liên hệ bộ phận hỗ trợ.',
+      });
+    }
     if (path === '/auth/recovery-email' && error instanceof ApiRequestError &&
       error.apiCode === '2003' && error.message === 'Email already set or request too soon') {
       throw new ApiRequestError({

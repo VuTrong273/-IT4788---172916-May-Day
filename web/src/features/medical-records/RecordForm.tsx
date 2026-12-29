@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { useOutletContext } from "react-router";
 import { Panel } from "@/components/ui/panel";
+import { RecordPhoto } from "./RecordPhoto";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/features/auth/auth-context";
@@ -69,6 +71,22 @@ export function RecordForm({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const unsaved = dirty.size > 0 || (canComplete && instructions !== (record.instructions ?? ""));
+  const setUnsaved = useOutletContext<(value: boolean) => void>();
+  useEffect(() => {
+    if (!unsaved) return;
+    setUnsaved(true);
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      setUnsaved(false);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [unsaved, setUnsaved]);
+
   const load = useCallback(async () => {
     const [form, saved] = await Promise.all([
       api<Template>(`/templates/${encodeURIComponent(record.template_id)}`),
@@ -152,6 +170,7 @@ export function RecordForm({
     await load();
   }
   async function perform(action: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -164,10 +183,11 @@ export function RecordForm({
     }
   }
   return (
-    <Panel title={template?.name ?? "Phiếu khám bệnh"}>
+    <Panel className="record-form-panel" title={template?.name ?? "Phiếu khám bệnh"}>
       {error ? (
         <p role="alert" className="form-alert">
           {error}
+          {!template && <Button variant="secondary" disabled={busy} onClick={() => void perform(load)}>Thử lại</Button>}
         </p>
       ) : null}
       {notice ? (
@@ -175,7 +195,7 @@ export function RecordForm({
           {notice}
         </p>
       ) : null}
-      {!template && !error ? <p>Đang tải phiếu khám…</p> : null}
+      {!template && !error ? <p role="status">Đang tải phiếu khám…</p> : null}
       {template ? <p className="record-form-intro">Chọn từng mục để xem thông tin và cập nhật phiếu khám.</p> : null}
       {template?.sections.map((section, index) => (
         <details key={section.section_id} className="record-form-section record-form-accordion">
@@ -287,6 +307,9 @@ export function RecordForm({
                             ? "number"
                             : "text"
                       }
+                      max={question.type_question === "date" && question.question_id.endsWith("_ONSET")
+                        ? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
+                        : undefined}
                       step="any"
                       value={String(value)}
                       onChange={(event) =>
@@ -319,8 +342,12 @@ export function RecordForm({
           </div>
         </details>
       ))}
-      {canWrite || canComplete ? (
+      {template && (canWrite || canComplete) ? (
         <div className="record-form-actions">
+          {unsaved && <p className="unsaved" role="status">
+            {dirty.size > 0 && `${dirty.size} câu trả lời chưa lưu. `}
+            {instructions !== (record.instructions ?? "") && "Lời dặn chỉ được lưu khi hoàn tất khám."}
+          </p>}
           <div className="record-form-actions__buttons">
           {canWrite ? <Button
             disabled={busy || dirty.size === 0}
@@ -364,6 +391,7 @@ export function RecordForm({
                           : {}),
                       },
                     );
+                    setInstructions(record.instructions ?? "");
                     await onChanged();
                   })
                 }
@@ -500,12 +528,10 @@ function QuestionImages({
       ) : null}
       {images.map((image) => (
         <figure key={image.id}>
-          <a href={image.attachment.file_url} target="_blank" rel="noreferrer">
-            <img
-              src={image.attachment.file_url}
-              alt={image.attachment.file_name || question.question_text}
-            />
-          </a>
+          <RecordPhoto
+            src={image.attachment.file_url}
+            alt={image.attachment.file_name || question.question_text}
+          />
           {canEdit && can('DELETE', `/answer-images/${image.id}`) ? (
             confirm === image.id ? (
               <div>

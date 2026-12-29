@@ -112,3 +112,6 @@ operations:
   - ["POST","/lab-requests","createLabRequest","Labs",["doctor"],"T010","planned"]
   - ["GET","/lab-results/{record_id}","listLabResults","Labs",["admin","doctor","patient"],"T010","planned"]
   - ["POST","/lab-results","enterLabResults","Labs",["doctor"],"T010","planned"]
+  - ["GET","/notifications","listNotifications","Notifications",["admin","doctor","patient"],"T016","planned"]
+  - ["PUT","/notifications/read-all","markAllNotificationsRead","Notifications",["admin","doctor","patient"],"T016","planned"]
+  - ["PUT","/notifications/{key}/read","markNotificationRead","Notifications",["admin","doctor","patient"],"T016","planned"]

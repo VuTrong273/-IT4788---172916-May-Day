@@ -804,10 +804,10 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
   );
   return (
     <div className={`clinical-page clinical-page--${mode}${fitViewport ? hasSelectedRecord ? ' clinical-page--selected' : ' clinical-page--directory' : ''}`} ref={pageRef}>
-      <PageHeader
+      <PageHeader icon={mode === "labs" ? "lab" : "prescription"}
         eyebrow="CHĂM SÓC VÀ ĐIỀU TRỊ"
         title={mode === "labs" ? "Xét nghiệm" : "Đơn thuốc"}
-        description={
+        description={hasSelectedRecord ? undefined :
           mode === "labs"
             ? "Quản lý chỉ định, theo dõi và cập nhật kết quả xét nghiệm theo bệnh án."
             : "Tra cứu và quản lý đơn thuốc theo từng bệnh án."
@@ -825,8 +825,8 @@ export function ClinicalPage({ mode }: { mode: "labs" | "prescriptions" }) {
             <Icon name={mode === "labs" ? "lab" : "prescription"} size={24} />
           </span>
           <div>
-            <strong>Tra cứu bệnh án</strong>
-            <p>Nhập mã để mở nhanh hoặc chọn trong danh sách bên dưới.</p>
+            <strong>{mode === "labs" ? "Chỉ định và kết quả" : "Đơn thuốc theo hồ sơ"}</strong>
+            <p>Nhập mã bệnh án hoặc chọn hồ sơ trong danh sách.</p>
           </div>
         </div>
         <label className="clinical-lookup__input">

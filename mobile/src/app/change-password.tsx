@@ -99,7 +99,7 @@ export default function ChangePasswordScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={styles.keyboardView}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>Đổi mật khẩu</Text>
@@ -180,11 +180,11 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
   keyboardView: { flex: 1 },
   container: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 40 },
-  title: { color: appColors.ink, fontSize: 30, fontWeight: '800' },
+  title: { color: appColors.ink, fontSize: 30, fontWeight: '600' },
   subtitle: { marginTop: 10, color: appColors.muted, fontSize: 15, lineHeight: 22 },
   form: { marginTop: 28, gap: 18 },
   field: { gap: 8 },
-  label: { color: appColors.ink, fontSize: 14, fontWeight: '700' },
+  label: { color: appColors.ink, fontSize: 14, fontWeight: '600' },
   input: {
     minHeight: 54,
     borderWidth: 1,
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingHorizontal: 16,
   },
-  errorText: { color: '#A62F3D', fontSize: 14, lineHeight: 20 },
+  errorText: { color: '#B91C1C', fontSize: 14, lineHeight: 20 },
   button: {
     minHeight: 54,
     alignItems: 'center',
@@ -204,5 +204,5 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primary,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
 });

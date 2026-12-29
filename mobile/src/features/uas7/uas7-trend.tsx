@@ -1,20 +1,16 @@
+import {today as currentDay} from '../event-time';
+import { DatePickerField } from './date-picker-field';
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { appColors } from "@/constants/app-theme";
 import type { Uas7Score } from './uas7-api';
 import { shiftDay, trendDays } from "./uas7-trend-data";
 
 const displayDate = (date: string) => date.split("-").reverse().join("/");
 export function Uas7Trend({ entries }: { entries: Uas7Score[] }) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today=currentDay();
   const [length, setLength] = useState(7);
   const [end, setEnd] = useState(today);
-  const [endInput, setEndInput] = useState(today);
   const [selected, setSelected] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const days = trendDays(entries, end, length);
@@ -60,22 +56,7 @@ export function Uas7Trend({ entries }: { entries: Uas7Score[] }) {
             ))}
           </View>
           <View>
-            <Text style={styles.body}>Xem đến ngày (YYYY-MM-DD)</Text>
-            <TextInput
-              accessibilityLabel="Xem đến ngày"
-              value={endInput}
-              onChangeText={setEndInput}
-              onBlur={() => {
-                const valid = /^\d{4}-\d{2}-\d{2}$/.test(endInput) && !Number.isNaN(Date.parse(endInput));
-                if (valid) {
-                  setEnd(endInput > today ? today : endInput);
-                  setSelected(null);
-                } else {
-                  setEndInput(end);
-                }
-              }}
-              style={styles.button}
-            />
+            <DatePickerField label="Xem đến ngày" value={end} onChange={date=>{setEnd(date);setSelected(null)}}/>
           </View>
           <View style={styles.row}>
             <Pressable
@@ -84,7 +65,6 @@ export function Uas7Trend({ entries }: { entries: Uas7Score[] }) {
               onPress={() => {
                 const previous = shiftDay(end, -length);
                 setEnd(previous);
-                setEndInput(previous);
                 setSelected(null);
               }}
             >
@@ -97,7 +77,6 @@ export function Uas7Trend({ entries }: { entries: Uas7Score[] }) {
               onPress={() => {
                 const next = shiftDay(end, length);
                 setEnd(next > today ? today : next);
-                setEndInput(next > today ? today : next);
                 setSelected(null);
               }}
             >
@@ -108,7 +87,6 @@ export function Uas7Trend({ entries }: { entries: Uas7Score[] }) {
               style={styles.button}
               onPress={() => {
                 setEnd(today);
-                setEndInput(today);
                 setSelected(null);
               }}
             >
@@ -144,6 +122,7 @@ export function Uas7Trend({ entries }: { entries: Uas7Score[] }) {
             accessibilityRole="button"
             accessibilityLabel={`${displayDate(day.date)}: ${day.score === null ? "chưa ghi" : `${day.score} trên 6 điểm`}`}
             accessibilityState={{ selected: selected === day.date }}
+            disabled={!day.entry}
             onPress={() => setSelected(day.date)}
             style={[styles.column, selected === day.date && styles.active]}
           >
@@ -197,11 +176,11 @@ const styles = StyleSheet.create({
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
   },
-  title: { color: appColors.ink, fontSize: 16, fontWeight: "700" },
+  title: { color: appColors.ink, fontSize: 16, fontWeight: "600" },
   body: { color: appColors.muted, lineHeight: 21 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   button: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 12,
     justifyContent: "center",
     borderWidth: 1,
@@ -212,7 +191,7 @@ const styles = StyleSheet.create({
   muted: { opacity: 0.4 },
   chart: { gap: 4, paddingVertical: 8 },
   column: {
-    width: 44,
+    width: 48,
     alignItems: "center",
     gap: 6,
     paddingVertical: 8,
@@ -227,8 +206,8 @@ const styles = StyleSheet.create({
     borderColor: appColors.border,
   },
   bar: { width: 24, backgroundColor: appColors.primary, borderRadius: 4 },
-  score: { fontWeight: "700", color: appColors.ink },
-  date: { fontSize: 11, color: appColors.muted },
+  score: { fontWeight: "600", color: appColors.ink },
+  date: { fontSize: 12, color: appColors.muted },
   detail: {
     padding: 12,
     gap: 6,

@@ -1,17 +1,17 @@
 -- 010_seed_demo_data.sql
 -- GỘP 008 + 009 + 010 cũ thành một file. Seed dữ liệu demo đầy đủ:
 --   * 3 chi nhánh (Hải Phòng, Hà Nội, Đà Nẵng), mỗi chi nhánh 2 khoa, mỗi khoa 2 phòng khám.
---   * 6 bác sĩ, mỗi bác sĩ gắn với 1 chi nhánh + khoa + phòng (bảng staffs).
---   * 20 bệnh nhân với tên tiếng Việt đa dạng.
---   * 28 bệnh án: mỗi bệnh nhân 1 bệnh án hiện tại, riêng 8 bệnh nhân đầu có thêm 1 bệnh án cũ đã hoàn tất.
---       - 4 chờ tiếp nhận (pending), 12 đang khám (in_progress), 12 đã hoàn tất (completed, gồm 8 bệnh án cũ).
+--   * 10 bác sĩ, mỗi bác sĩ gắn với 1 chi nhánh + khoa + phòng (bảng staffs).
+--   * 100 bệnh nhân với tên tiếng Việt đa dạng (ghép họ + tên đệm + tên, không trùng nhau).
+--   * 130 bệnh án: mỗi bệnh nhân 1 bệnh án hiện tại, riêng 30 bệnh nhân đầu có thêm 1 bệnh án cũ đã hoàn tất.
+--       - 20 chờ tiếp nhận (pending), 60 đang khám (in_progress), 50 đã hoàn tất (completed, gồm 30 bệnh án cũ).
 --       - Xen kẽ mẫu dưới 6 tuần (TPL_ACUTE_V1) và từ 6 tuần (TPL_CHRONIC_V1).
 --   * MỌI bệnh án đều có đủ câu trả lời (phần bệnh nhân + phần bác sĩ) và 2 ảnh tổn thương.
 --     Đổi fill_pending thành false (ở PHẦN 2) nếu muốn bệnh án pending chưa có phần bác sĩ điền.
 --
 -- MẬT KHẨU: mọi tài khoản dùng chung  Admin@123
---   Bác sĩ   : 0910000001 đến 0910000006
---   Bệnh nhân: 0920000001 đến 0920000020
+--   Bác sĩ   : 0910000001 đến 0910000010
+--   Bệnh nhân: 0920000001 đến 0920000100
 --
 -- Chạy SAU 000, 001, 003 đến 007 và TRƯỚC 012 (UAS7) và 013 (đơn thuốc, xét nghiệm).
 -- Ảnh: dùng 2 file lesion-abdomen.jpg và lesion-arm.jpg, phải upload vào MinIO (bucket mayday-images).
@@ -38,6 +38,14 @@ DECLARE
   doc_id INTEGER;
   st  TEXT;
   tpl TEXT;
+  -- Ghép tên: họ (13) x tên đệm (7) x tên (11) -> 100 bệnh nhân đầu không trùng tên nhau
+  a_surname  TEXT[] := ARRAY['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ'];
+  a_mid_m    TEXT[] := ARRAY['Văn','Minh','Quang','Đức','Hải','Gia','Anh'];
+  a_mid_f    TEXT[] := ARRAY['Thị','Thùy','Ngọc','Thanh','Kim','Phương','Mai'];
+  a_given_m  TEXT[] := ARRAY['Long','Khôi','Huy','Tùng','Cường','Tâm','Hiếu','Nam','Phong','Dũng','Khang'];
+  a_given_f  TEXT[] := ARRAY['Anh','Trang','Linh','Hà','Ngân','Nhung','Diệp','Thảo','Hương','Lan','Vy'];
+  a_career   TEXT[] := ARRAY['Kỹ sư phần mềm','Nhân viên ngân hàng','Tài xế','Giáo viên','Nhân viên IT','Kế toán',
+                             'Kinh doanh tự do','Điều dưỡng','Công nhân','Nhân viên văn phòng','Dược sĩ','Nông dân'];
 BEGIN
   SELECT role_id INTO r_doctor  FROM roles WHERE name = 'doctor';
   SELECT role_id INTO r_patient FROM roles WHERE name = 'patient';
@@ -88,7 +96,11 @@ BEGIN
     ('Lê Thị Thanh Mai',     '0910000003', 'female', 'May Day - Cơ sở Hà Nội',    'Khoa Da liễu',                     'Phòng khám 1'),
     ('Phạm Văn Hải',         '0910000004', 'male',   'May Day - Cơ sở Hà Nội',    'Khoa Dị ứng - Miễn dịch lâm sàng', 'Phòng khám 2'),
     ('Đỗ Thị Thu Hiền',      '0910000005', 'female', 'May Day - Cơ sở Đà Nẵng',   'Khoa Da liễu',                     'Phòng khám 1'),
-    ('Vũ Đình Khang',        '0910000006', 'male',   'May Day - Cơ sở Đà Nẵng',   'Khoa Dị ứng - Miễn dịch lâm sàng', 'Phòng khám 1')
+    ('Vũ Đình Khang',        '0910000006', 'male',   'May Day - Cơ sở Đà Nẵng',   'Khoa Dị ứng - Miễn dịch lâm sàng', 'Phòng khám 1'),
+    ('Hoàng Minh Tuấn',      '0910000007', 'male',   'May Day - Cơ sở Hải Phòng', 'Khoa Da liễu',                     'Phòng khám 2'),
+    ('Phan Thị Ngọc Lan',    '0910000008', 'female', 'May Day - Cơ sở Hải Phòng', 'Khoa Dị ứng - Miễn dịch lâm sàng', 'Phòng khám 2'),
+    ('Bùi Quốc Việt',        '0910000009', 'male',   'May Day - Cơ sở Hà Nội',    'Khoa Da liễu',                     'Phòng khám 2'),
+    ('Đặng Thị Hồng Vân',    '0910000010', 'female', 'May Day - Cơ sở Đà Nẵng',   'Khoa Da liễu',                     'Phòng khám 2')
   ) AS t(full_name, phone, gender, branch_name, dept_name, room_name)
   LOOP
     INSERT INTO users(full_name, phone, password_hash, gender, role_id)
@@ -105,29 +117,17 @@ BEGIN
     ON CONFLICT (user_id) DO NOTHING;
   END LOOP;
 
-  -- 3) Bệnh nhân
-  FOR p IN SELECT * FROM (VALUES
-    ( 1, 'Nguyễn Hoàng Long',     '0920000001', 'male',   1992, 'Kỹ sư phần mềm'),
-    ( 2, 'Trần Thị Mai Anh',      '0920000002', 'female', 1996, 'Nhân viên ngân hàng'),
-    ( 3, 'Lê Đức Thắng',          '0920000003', 'male',   1985, 'Tài xế'),
-    ( 4, 'Phạm Thị Thu Trang',    '0920000004', 'female', 1990, 'Giáo viên'),
-    ( 5, 'Vũ Minh Khôi',          '0920000005', 'male',   2003, 'Sinh viên'),
-    ( 6, 'Đặng Thùy Linh',        '0920000006', 'female', 1999, 'Kế toán'),
-    ( 7, 'Bùi Quang Huy',         '0920000007', 'male',   1978, 'Kinh doanh tự do'),
-    ( 8, 'Hoàng Thị Lan Phương',  '0920000008', 'female', 1988, 'Điều dưỡng'),
-    ( 9, 'Ngô Văn Tùng',          '0920000009', 'male',   1969, 'Công nhân'),
-    (10, 'Đỗ Ngọc Bích',          '0920000010', 'female', 1994, 'Nhân viên văn phòng'),
-    (11, 'Dương Gia Bảo',         '0920000011', 'male',   2001, 'Sinh viên'),
-    (12, 'Lý Thị Hồng Nhung',     '0920000012', 'female', 1982, 'Dược sĩ'),
-    (13, 'Trịnh Văn Cường',       '0920000013', 'male',   1975, 'Nông dân'),
-    (14, 'Phan Thị Kim Ngân',     '0920000014', 'female', 1997, 'Nhân viên bán hàng'),
-    (15, 'Võ Thanh Tâm',          '0920000015', 'male',   1989, 'Lập trình viên'),
-    (16, 'Đinh Thị Thanh Hà',     '0920000016', 'female', 1993, 'Biên tập viên'),
-    (17, 'Lương Văn Hiếu',        '0920000017', 'male',   1981, 'Kiến trúc sư'),
-    (18, 'Tạ Thị Ngọc Diệp',      '0920000018', 'female', 1986, 'Giảng viên'),
-    (19, 'Cao Minh Đức',          '0920000019', 'male',   2000, 'Nhân viên IT'),
-    (20, 'Mai Thị Phương Thảo',   '0920000020', 'female', 1991, 'Nội trợ')
-  ) AS t(n, full_name, phone, gender, yob, career)
+  -- 3) Bệnh nhân (100 người)
+  FOR p IN
+    SELECT g.n,
+           a_surname[(g.n % 13) + 1] || ' '
+             || CASE WHEN g.n % 2 = 1 THEN a_mid_m[(g.n % 7) + 1]    ELSE a_mid_f[(g.n % 7) + 1]    END || ' '
+             || CASE WHEN g.n % 2 = 1 THEN a_given_m[(g.n % 11) + 1] ELSE a_given_f[(g.n % 11) + 1] END AS full_name,
+           '092' || lpad(g.n::text, 7, '0')                          AS phone,
+           CASE WHEN g.n % 2 = 1 THEN 'male' ELSE 'female' END       AS gender,
+           1965 + ((g.n * 7) % 38)                                   AS yob,
+           a_career[(g.n % 12) + 1]                                  AS career
+    FROM generate_series(1, 100) AS g(n)
   LOOP
     INSERT INTO users(full_name, phone, password_hash, gender, role_id)
     VALUES (p.full_name, p.phone, pw_hash, p.gender, r_patient)
@@ -144,21 +144,21 @@ BEGIN
 
   -- 4) Bệnh án (chỉ tạo cho bệnh nhân chưa có bệnh án nào)
   FOR p IN
-    SELECT u.user_id, right(u.phone, 2)::int AS n
+    SELECT u.user_id, right(u.phone, 7)::int AS n
     FROM users u
-    WHERE u.phone BETWEEN '0920000001' AND '0920000020' AND u.role_id = r_patient
+    WHERE u.phone BETWEEN '0920000001' AND '0920000100' AND u.role_id = r_patient
     ORDER BY u.phone
   LOOP
     IF EXISTS (SELECT 1 FROM medical_records WHERE patient_id = p.user_id) THEN
       CONTINUE;
     END IF;
 
-    SELECT u.user_id INTO doc_id FROM users u WHERE u.phone = '091000000' || ((p.n % 6) + 1)::text;
+    SELECT u.user_id INTO doc_id FROM users u WHERE u.phone = '091' || lpad(((p.n % 10) + 1)::text, 7, '0');
     st  := CASE p.n % 5 WHEN 1 THEN 'pending' WHEN 4 THEN 'completed' ELSE 'in_progress' END;
     tpl := CASE WHEN p.n % 2 = 0 THEN 'TPL_CHRONIC_V1' ELSE 'TPL_ACUTE_V1' END;
 
-    -- Bệnh án cũ đã hoàn tất (lịch sử khám) cho 8 bệnh nhân đầu
-    IF p.n <= 8 THEN
+    -- Bệnh án cũ đã hoàn tất (lịch sử khám) cho 30 bệnh nhân đầu
+    IF p.n <= 30 THEN
       INSERT INTO medical_records(patient_id, assigned_doctor_id, created_by, template_id, status, completed_at, created_at)
       VALUES (p.user_id, doc_id, doc_id, 'TPL_ACUTE_V1', 'completed',
               now() - interval '74 days', now() - interval '75 days');
@@ -173,7 +173,7 @@ BEGIN
 END $$;
 
 -- =====================================================================
--- PHẦN 2: câu trả lời đầy đủ + 2 ảnh cho MỌI bệnh án của 20 bệnh nhân trên
+-- PHẦN 2: câu trả lời đầy đủ + 2 ảnh cho MỌI bệnh án của 100 bệnh nhân trên
 -- =====================================================================
 DO $$
 DECLARE
@@ -287,7 +287,7 @@ BEGIN
            mr.created_by, mr.status, mr.template_id
     FROM medical_records mr
     JOIN users u ON u.user_id = mr.patient_id
-    WHERE u.phone BETWEEN '0920000001' AND '0920000020'
+    WHERE u.phone BETWEEN '0920000001' AND '0920000100'
     ORDER BY mr.medical_record_id
   LOOP
     idx := rec.id;
@@ -384,27 +384,32 @@ END $$;
 
 COMMIT;
 
--- Kiểm tra 1: bác sĩ và nơi công tác (phải ra 6 dòng)
+-- Kiểm tra 1: bác sĩ và nơi công tác (phải ra 10 dòng)
 SELECT u.full_name, b.name AS chi_nhanh, d.name AS khoa, r.name AS phong
 FROM staffs s
 JOIN users u        ON u.user_id = s.user_id
 JOIN branches b     ON b.branch_id = s.branch_id
 JOIN departments d  ON d.department_id = s.department_id
 LEFT JOIN rooms r   ON r.room_id = s.room_id
-WHERE u.phone BETWEEN '0910000001' AND '0910000006'
+WHERE u.phone BETWEEN '0910000001' AND '0910000010'
 ORDER BY b.name, d.name, u.full_name;
 
--- Kiểm tra 2: số bệnh án theo trạng thái (4 pending, 12 in_progress, 12 completed)
+-- Kiểm tra 2: số bệnh án theo trạng thái (20 pending, 60 in_progress, 50 completed)
 SELECT mr.status, count(*) AS so_benh_an
 FROM medical_records mr JOIN users u ON u.user_id = mr.patient_id
-WHERE u.phone BETWEEN '0920000001' AND '0920000020'
+WHERE u.phone BETWEEN '0920000001' AND '0920000100'
 GROUP BY mr.status ORDER BY mr.status;
 
--- Kiểm tra 3: mỗi bệnh án phải có 16 hoặc 17 câu trả lời và đúng 2 ảnh
-SELECT mr.medical_record_id,
-       (SELECT count(*) FROM answers a WHERE a.medical_record_id = mr.medical_record_id) AS so_cau_tra_loi,
-       (SELECT count(*) FROM answer_images ai JOIN answers a ON a.answer_id = ai.answer_id
-         WHERE a.medical_record_id = mr.medical_record_id) AS so_anh
-FROM medical_records mr JOIN users u ON u.user_id = mr.patient_id
-WHERE u.phone BETWEEN '0920000001' AND '0920000020'
-ORDER BY mr.medical_record_id;
+-- Kiểm tra 3: gom nhóm theo số câu trả lời và số ảnh
+-- (mọi bệnh án phải có 16 hoặc 17 câu trả lời và đúng 2 ảnh; tổng cộng 130 bệnh án)
+SELECT x.so_cau_tra_loi, x.so_anh, count(*) AS so_benh_an
+FROM (
+  SELECT mr.medical_record_id,
+         (SELECT count(*) FROM answers a WHERE a.medical_record_id = mr.medical_record_id) AS so_cau_tra_loi,
+         (SELECT count(*) FROM answer_images ai JOIN answers a ON a.answer_id = ai.answer_id
+           WHERE a.medical_record_id = mr.medical_record_id) AS so_anh
+  FROM medical_records mr JOIN users u ON u.user_id = mr.patient_id
+  WHERE u.phone BETWEEN '0920000001' AND '0920000100'
+) x
+GROUP BY x.so_cau_tra_loi, x.so_anh
+ORDER BY 1, 2;

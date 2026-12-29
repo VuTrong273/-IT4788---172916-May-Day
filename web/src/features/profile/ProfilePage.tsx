@@ -97,7 +97,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Tài khoản của tôi" />
+      <PageHeader icon="user" title="Tài khoản của tôi" />
       {error ? (
         <div className="form-alert page-alert" role="alert">
           <Icon name="alert" size={18} />

@@ -1,7 +1,5 @@
 # May Day Mobile
 
-Màn hình đăng nhập có lối vào **Backend thầy**. Phiên của backend này lưu riêng với phiên May Day hiện có; nhấn **API thầy** trên thanh đầu trang để chuyển sang đó khi đã đăng nhập backend của dự án. Mặc định app gọi `http://160.191.46.107:8090/api/v1` cho backend thầy. Có thể đặt `EXPO_PUBLIC_TEACHER_API_URL` để thay địa chỉ. URL HTTP hiện phù hợp bản Android thử nghiệm; để dùng iPhone hoặc bản triển khai, cần URL HTTPS cho backend thầy.
-
 Ứng dụng Expo SDK 58 / React Native dùng chung backend với web, không có dữ liệu giả khi API không hoạt động.
 
 ## Chạy trên điện thoại

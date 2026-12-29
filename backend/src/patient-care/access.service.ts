@@ -70,6 +70,14 @@ export class PatientAccessService {
   }
 }
 
+export function vietnamDate(date = new Date()): string {
+  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+export function checkPastDate(value: string) {
+  if (value > vietnamDate()) fail('2006', 'Ngày khai báo không được sau hôm nay.');
+}
+
 export function dateOnly(value: unknown): string {
   if (
     typeof value !== 'string' ||

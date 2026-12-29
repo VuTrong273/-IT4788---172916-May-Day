@@ -1,5 +1,6 @@
+import {confirmDiscard, ReviewSection} from '@/components/ui/clinical-controls';
 import { useCallback, useEffect, useRef, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
+import { usePreventRemove,router, useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Keyboard,
@@ -86,6 +87,12 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
     setError(null);
   }
 
+  const [review,setReview]=useState(false);
+  const [returning,setReturning]=useState(false);
+  const [leaving,setLeaving]=useState(false);
+  const disableGuard=usePreventRemove(!leaving && !!Object.keys(answers).length,({repeat})=>{
+    if(!creating)confirmDiscard(()=>{setLeaving(true);repeat()})
+  });
   const currentQuestion = questions[activeQuestionIndex];
 
   function nextQuestion() {
@@ -95,6 +102,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
       return;
     }
     setError(null);
+    if(returning || activeQuestionIndex===questions.length-1){setReview(true);setReturning(false);return}
     setActiveQuestionIndex((index) =>
       Math.min(index + 1, questions.length - 1),
     );
@@ -191,6 +199,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
             "Máy chủ xác nhận đã tạo nhưng không trả về mã bệnh án hợp lệ.",
         });
       }
+      setLeaving(true);disableGuard();
       router.replace({
         pathname: "/medical-records/[id]",
         params: { id: String(created.medical_record_id) },
@@ -305,7 +314,11 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
             </Text>
           </View>
         ) : null}
-        {!loading && currentQuestion ? (
+        {review && <View style={{gap:12}}>
+          <Text style={styles.sectionTitle}>Xác nhận thông tin</Text>
+          {questions.map((q,i)=><ReviewSection key={q.question_id} title={q.question_text} value={q.options.find(o=>o.option_value===answers[q.question_id])?.option_text??''} edit={creating?undefined:()=>{setReview(false);setReturning(true);setActiveQuestionIndex(i)}}/>)}
+        </View>}
+        {!loading && currentQuestion && !review ? (
           <View style={styles.progressBlock}>
             <Text style={styles.progressLabel}>
               CÂU HỎI {activeQuestionIndex + 1} / {questions.length}
@@ -331,7 +344,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
             </View>
           </View>
         ) : null}
-        {!loading && currentQuestion
+        {!loading && currentQuestion && !review
           ? [currentQuestion].map((question) => (
               <View key={question.question_id} style={styles.question}>
                 <Text style={styles.label}>{question.question_text} *</Text>
@@ -379,12 +392,13 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
         ) : null}
         {currentQuestion ? (
           <View style={styles.actions}>
-            {activeQuestionIndex > 0 ? (
+            {activeQuestionIndex > 0 || review ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
                   setError(null);
-                  setActiveQuestionIndex((index) => index - 1);
+                  if(review){setReview(false);setActiveQuestionIndex(questions.length-1);return}
+                  setReturning(false);setActiveQuestionIndex((index) => index - 1);
                 }}
                 style={styles.secondaryButton}
               >
@@ -395,7 +409,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
               accessibilityRole="button"
               disabled={loading || creating}
               onPress={() =>
-                activeQuestionIndex < questions.length - 1
+                !review
                   ? nextQuestion()
                   : void classify()
               }
@@ -408,7 +422,7 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
               <Text style={styles.primaryText}>
                 {creating
                   ? "Đang tạo bệnh án..."
-                  : activeQuestionIndex < questions.length - 1
+                  : !review
                     ? "Tiếp tục →"
                     : "Tạo bệnh án →"}
               </Text>
@@ -422,40 +436,40 @@ export function CreateMedicalRecord({ session }: { session: Session }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  patientSafeArea: { backgroundColor: "#F7F6F2" },
+  patientSafeArea: { backgroundColor: "#F5F7FB" },
   content: {
     flexGrow: 1,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     paddingTop: 32,
     paddingBottom: 44,
   },
-  patientHeader: { padding: 22, borderRadius: 22, backgroundColor: "#A62F3D" },
+  patientHeader: { padding: 16, borderRadius: 16, backgroundColor: appColors.surface, borderColor: appColors.border, borderWidth: 1 },
   patientHeaderEyebrow: {
-    color: "#A62F3D",
-    fontSize: 11,
+    color: appColors.primary,
+    fontSize: 12,
     letterSpacing: 1.1,
     fontFamily: typography.bold,
   },
   patientHeaderTitle: {
-    marginTop: 22,
-    color: "#FFFFFF",
+    marginTop: 12,
+    color: appColors.ink,
     fontFamily: typography.extraBold,
-    fontSize: 27,
+    fontSize: 23,
     lineHeight: 35,
   },
   patientHeaderText: {
     marginTop: 8,
-    color: "#CDDFDB",
+    color: appColors.body,
     fontSize: 15,
     lineHeight: 23,
   },
   title: {
     color: appColors.ink,
     fontSize: 29,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   subtitle: {
@@ -495,7 +509,7 @@ const styles = StyleSheet.create({
   label: {
     color: appColors.ink,
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 22,
     fontFamily: typography.medium,
   },
@@ -516,7 +530,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     padding: 12,
   },
-  patientName: { color: appColors.ink, fontSize: 15, fontWeight: "700" },
+  patientName: { color: appColors.ink, fontSize: 15, fontWeight: "600" },
   hint: {
     marginTop: 5,
     color: appColors.muted,
@@ -554,7 +568,7 @@ const styles = StyleSheet.create({
   },
   optionTextSelected: {
     color: appColors.primaryDark,
-    fontWeight: "700",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   notice: {
@@ -566,7 +580,7 @@ const styles = StyleSheet.create({
   noticeTitle: {
     color: appColors.ink,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   errorCard: {
@@ -578,7 +592,7 @@ const styles = StyleSheet.create({
     borderColor: "#F3C7CC",
   },
   errorText: {
-    color: "#A62F3D",
+    color: "#B91C1C",
     fontSize: 14,
     lineHeight: 20,
     fontFamily: typography.medium,
@@ -587,7 +601,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     color: appColors.primary,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   primaryButton: {
@@ -622,7 +636,7 @@ const styles = StyleSheet.create({
   primaryText: {
     color: appColors.surface,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   disabled: { opacity: 0.45 },

@@ -34,7 +34,7 @@ export default function RecoveryEmailScreen() {
   async function submit() {
     if (!session || isSubmitting) return;
     if (step === 'email' && (!emailPattern.test(email.trim()) || !password)) {
-      setError('Nhập email hợp lệ và mật khẩu hiện tại.');
+      setError('Nhập email hợp lệ và mật khẩu tài khoản MayDay đang dùng.');
       return;
     }
     if (step === 'email' && email.trim().length > 254) {
@@ -84,12 +84,12 @@ export default function RecoveryEmailScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboardView}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={styles.keyboardView}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>Email khôi phục</Text>
           <Text style={styles.subtitle}>
             {step === 'email'
-              ? 'Nhập email bạn kiểm soát. Chúng tôi sẽ gửi mã xác minh đến email đó.'
+              ? 'Nhập email bạn muốn nhận mã OTP và mật khẩu tài khoản MayDay đang dùng. Không nhập mật khẩu email.'
               : `Nhập mã 6 số đã gửi đến ${email}. Mã có hiệu lực 10 phút.`}
           </Text>
           <View style={styles.form}>
@@ -111,9 +111,9 @@ export default function RecoveryEmailScreen() {
                   />
                 </View>
                 <View style={styles.field}>
-                  <Text style={styles.label}>Mật khẩu hiện tại</Text>
+                  <Text style={styles.label}>Mật khẩu tài khoản MayDay hiện tại</Text>
                   <TextInput
-                    accessibilityLabel="Mật khẩu hiện tại"
+                    accessibilityLabel="Mật khẩu tài khoản MayDay hiện tại"
                     autoCapitalize="none"
                     autoComplete="current-password"
                     onChangeText={setPassword}

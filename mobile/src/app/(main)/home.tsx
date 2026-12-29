@@ -213,10 +213,7 @@ function PatientHome({
           accessibilityRole="button"
           accessibilityLabel={`Tạo bệnh án. ${createFeature.description}`}
           onPress={() =>
-            router.push({
-              pathname: "/feature/[slug]",
-              params: { slug: createFeature.slug },
-            })
+            router.push('/first-intake')
           }
           style={({ pressed }) => [
             styles.patientHero,
@@ -229,7 +226,7 @@ function PatientHome({
           </View>
           <Text style={styles.patientHeroTitle}>Tạo bệnh án mới</Text>
           <Text style={styles.patientHeroDescription}>
-            Trả lời câu hỏi ban đầu và tiếp tục điền hồ sơ theo từng phần.
+            Khai báo tổn thương, ảnh, thời gian triệu chứng và yếu tố nghi ngờ để tạo bệnh án.
           </Text>
           <View style={styles.patientHeroAction}>
             <Text style={styles.patientHeroActionText}>Bắt đầu khai báo</Text>
@@ -275,13 +272,13 @@ function PatientHome({
 }
 
 const styles = StyleSheet.create({
-  patientRoot: { flex: 1, backgroundColor: "#F7F6F2" },
+  patientRoot: { flex: 1, backgroundColor: "#F5F7FB" },
   patientContent: {
     flexGrow: 1,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     paddingTop: 26,
     paddingBottom: 60,
   },
@@ -301,7 +298,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.bold,
   },
   patientBrandName: {
-    color: "#142727",
+    color: "#172B4D",
     fontSize: 15,
     letterSpacing: 1.1,
     fontFamily: typography.bold,
@@ -309,27 +306,27 @@ const styles = StyleSheet.create({
   patientBrandCaption: {
     marginLeft: "auto",
     color: "#6D7C78",
-    fontSize: 10,
+    fontSize: 12,
     letterSpacing: 0.6,
     fontFamily: typography.bold,
   },
   patientEyebrow: {
     marginTop: 38,
     color: appColors.primaryDark,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1.2,
     fontFamily: typography.bold,
   },
   patientGreeting: {
     marginTop: 10,
-    color: "#A62F3D",
-    fontSize: 29,
+    color: "#1764C0",
+    fontSize: 24,
     lineHeight: 38,
     fontFamily: typography.extraBold,
   },
   patientHeadline: {
-    color: "#142727",
-    fontSize: 31,
+    color: "#172B4D",
+    fontSize: 24,
     lineHeight: 39,
     fontFamily: typography.extraBold,
   },
@@ -343,9 +340,9 @@ const styles = StyleSheet.create({
   },
   patientHero: {
     marginTop: 28,
-    padding: 22,
-    borderRadius: 22,
-    backgroundColor: "#A62F3D",
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: appColors.surface, borderColor: appColors.border, borderWidth: 1,
   },
   patientHeroTop: {
     flexDirection: "row",
@@ -354,26 +351,26 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   patientHeroKicker: {
-    color: "#A62F3D",
-    fontSize: 11,
+    color: appColors.primary,
+    fontSize: 12,
     letterSpacing: 1.1,
     fontFamily: typography.bold,
   },
   patientHeroIndex: {
-    color: "#A9C0BC",
-    fontSize: 10,
+    color: appColors.primary,
+    fontSize: 12,
     fontFamily: typography.medium,
   },
   patientHeroTitle: {
-    marginTop: 30,
-    color: "#FFFFFF",
+    marginTop: 12,
+    color: appColors.ink,
     fontSize: 24,
     lineHeight: 31,
     fontFamily: typography.bold,
   },
   patientHeroDescription: {
     marginTop: 8,
-    color: "#CDDFDB",
+    color: appColors.body,
     fontSize: 15,
     lineHeight: 23,
     fontFamily: typography.regular,
@@ -383,27 +380,27 @@ const styles = StyleSheet.create({
     marginTop: 24,
     paddingHorizontal: 16,
     borderRadius: 13,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: appColors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   patientHeroActionText: {
-    color: "#164F55",
+    color: "#FFFFFF",
     fontSize: 15,
     fontFamily: typography.bold,
   },
-  patientHeroActionArrow: { color: "#164F55", fontSize: 23 },
+  patientHeroActionArrow: { color: appColors.surface, fontSize: 23 },
   patientSection: { marginTop: 34 },
   patientSectionEyebrow: {
     color: appColors.primaryDark,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1.2,
     fontFamily: typography.bold,
   },
   patientSectionTitle: {
     marginTop: 7,
-    color: "#142727",
+    color: "#172B4D",
     fontSize: 23,
     lineHeight: 30,
     fontFamily: typography.bold,
@@ -423,7 +420,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   patientEmptyTitle: {
-    color: "#142727",
+    color: "#172B4D",
     fontSize: 17,
     fontFamily: typography.bold,
   },
@@ -450,7 +447,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 820,
     alignSelf: "center",
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     paddingTop: 28,
     paddingBottom: 48,
   },
@@ -487,7 +484,7 @@ const styles = StyleSheet.create({
     marginTop: 28,
     borderRadius: 24,
     backgroundColor: palette.primary,
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     paddingVertical: 28,
     shadowColor: palette.primary,
     shadowOffset: { width: 0, height: 7 },
@@ -582,7 +579,7 @@ const styles = StyleSheet.create({
   sectionIconText: {
     color: palette.primary,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   featureList: {
     gap: 12,

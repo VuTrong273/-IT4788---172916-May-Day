@@ -1,3 +1,4 @@
+import { today } from '@/features/event-time';
 import type { Profile, ProfileChanges } from './profile-api';
 
 type ProfileTextField =
@@ -62,7 +63,7 @@ export function validateProfileDraft(draft: ProfileDraft): string | null {
   }
   if (
     draft.year_of_birth.trim() &&
-    !Number.isSafeInteger(Number(draft.year_of_birth.trim()))
+    (!Number.isSafeInteger(Number(draft.year_of_birth.trim())) || Number(draft.year_of_birth) < 1900 || Number(draft.year_of_birth) > Number(today().slice(0, 4)))
   ) {
     return 'Năm sinh phải là số nguyên hợp lệ.';
   }

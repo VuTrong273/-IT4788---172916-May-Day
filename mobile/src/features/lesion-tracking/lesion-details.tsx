@@ -1,8 +1,12 @@
+import { Accordion, ImageUploader, ImageThumbnail, ScoreSlider, ReviewSection, confirmDiscard } from '@/components/ui/clinical-controls';
+import { EventField } from '@/components/ui/event-field';
+import { eventIso, localMinute, eventTimeError } from '../event-time';
 import { canAccess } from "@/features/auth/permissions";
 import { useCallback, useEffect, useState } from "react";
+import type * as ImagePicker from "expo-image-picker";
 import {
   ActivityIndicator,
-  Image,
+
   Pressable,
   StyleSheet,
   Text,
@@ -36,17 +40,21 @@ const milestones: Record<Milestone, string> = {
 export function LesionDetails({
   session,
   episodeId,
-  canEdit,
+  canEdit, onset, onDirty,
 }: {
   session: Session;
   episodeId: string;
-  canEdit: boolean;
+  canEdit: boolean; onset?:string|null; onDirty:(dirty:boolean)=>void;
 }) {
   const [locations, setLocations] = useState<LesionLocation[]>([]);
   const [photos, setPhotos] = useState<LesionPhoto[]>([]);
   const [bodyPart, setBodyPart] = useState("");
   const [editingLocation, setEditingLocation] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
+  const [group,setGroup]=useState<Milestone|'all'|null>('all');
+  const [step,setStep]=useState(0);
+  const [returning,setReturning]=useState(false);
+  const [taken,setTaken]=useState(()=>localMinute());
   const [milestone, setMilestone] = useState<Milestone>("start");
   const [scores, setScores] = useState({
     itch_score: "",
@@ -58,11 +66,18 @@ export function LesionDetails({
   const [pendingImage, setPendingImage] = useState<ImageAttachment | null>(
     null,
   );
+  const [selectedAsset, setSelectedAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
 
+  const location=locations.find(l=>l.location_id===locationId);
+  const earliest=[onset,location?.occurred_at].filter((d):d is string=>!!d).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];
+  const timeError=editingPhoto?null:eventTimeError(taken,earliest);
+  const latest=photos.at(-1);
+  const dirty=Boolean(busy || bodyPart || step || editingLocation);
+  useEffect(()=>{onDirty(dirty)},[dirty,onDirty]);
   const load = useCallback(async () => {
     const [nextLocations, nextPhotos] = await Promise.all([
       canAccess(session, "GET", `/lesion-locations/episode/${episodeId}`)
@@ -125,13 +140,39 @@ export function LesionDetails({
     }
   }
 
+  async function selectPhoto(source: "camera" | "library") {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await chooseImages(false, source);
+      if (!result) return;
+      if (result.error) throw new Error(result.error);
+      const asset = result.assets[0];
+      if (!asset) return;
+      const validation = validateImageSelection([asset], 1);
+      if (validation) throw new Error(validation);
+      setSelectedAsset(asset);
+      setTaken(localMinute());
+      setStep(1);
+      setReturning(false);
+      setPendingImage(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Không chọn được ảnh tổn thương.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function savePhoto() {
+    const invalid=editingPhoto?null:eventTimeError(taken,earliest);
+    if (invalid) throw new Error(invalid);
     const values: Record<string, number | null> = {};
     for (const [key, value] of Object.entries(scores)) {
       if (
         value !== "" &&
         (!/^\d+$/.test(value) ||
-          !Number.isSafeInteger(Number(value)) ||
+          !Number.isSafeInteger(Number(value)) || Number(value)>2147483647 ||
           (key !== "hives_count" && Number(value) > 10))
       )
         throw new Error(
@@ -144,19 +185,15 @@ export function LesionDetails({
     else {
       let image = pendingImage;
       if (!image) {
-        const result = await chooseImages(false);
-        if (!result) return;
-        if (result.error) throw new Error(result.error);
+        const asset = selectedAsset;
+        if(!asset)throw new Error('Vui lòng thêm ảnh.');
         const validation = validateImageSelection(
-          result.assets.map((asset) => ({
-            ...asset,
-            fileName: asset.fileName,
-          })),
+          [asset],
           1,
         );
         if (validation) throw new Error(validation);
         const form = new FormData();
-        await appendImage(form, "file", result.assets[0]);
+        await appendImage(form, "file", asset);
         image = await imageAttachmentsApi.uploadOne(session, form);
         setPendingImage(image);
       }
@@ -166,11 +203,15 @@ export function LesionDetails({
         attachment_id: image.id,
         milestone,
         ...values,
-        taken_at: new Date().toISOString(),
+        taken_at: eventIso(taken,earliest),
       });
       setPendingImage(null);
+      setSelectedAsset(null);
     }
-    setEditingPhoto(null);
+    resetPhoto();
+  }
+  function resetPhoto(){
+    setStep(0);setReturning(false);setEditingPhoto(null);setPendingImage(null);setSelectedAsset(null);setLocationId(null);setError(null);
     setScores({
       itch_score: "",
       pain_score: "",
@@ -178,6 +219,31 @@ export function LesionDetails({
       hives_count: "",
     });
   }
+
+  const locationButton = (
+    variant: "primary" | "secondary" | "delete" | "photo",
+    label: string,
+    action: () => void,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={action}
+      style={({ pressed }) => [
+        styles.locationButton,
+        variant === "photo" && styles.photoButton,
+        variant === "primary" && styles.primaryButton,
+        variant === "delete" && styles.deleteButton,
+        (pressed || busy) && { opacity: 0.6 },
+      ]}
+    >
+      <Text style={[
+        styles.locationLabel,
+        variant === "primary" && { color: appColors.surface },
+        variant === "delete" && { color: appColors.primaryDark },
+      ]}>{label}</Text>
+    </Pressable>
+  );
 
   const button = (label: string, action: () => void, key?: string) => (
     <Pressable
@@ -199,7 +265,13 @@ export function LesionDetails({
           {error}
         </Text>
       ) : null}
-      {error ? button("Thử tải lại", () => void run(load)) : null}
+      {error && !step ? button("Thử tải lại", () => void run(async()=>{})) : null}
+      {latest && !step && <View style={styles.item}>
+        {latest.attachment.file_url && <ImageThumbnail label="ảnh gần nhất" uri={latest.attachment.file_url}/>}
+        <Text style={styles.title}>Lần gần nhất · {new Date(latest.taken_at??latest.created_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</Text>
+        <Text>{photos.length} ảnh · Ngứa {latest.itch_score??'—'}/10 · Đau {latest.pain_score??'—'}/10</Text>
+      </View>}
+      {!step && <Accordion title="Vị trí tổn thương" icon="patients" summary={locations.length?locations.map(l=>l.body_part).join(', '):'Chưa ghi nhận vị trí'}>
       {!loading && locations.length === 0 ? (
         <Text>Chưa ghi nhận vị trí tổn thương.</Text>
       ) : null}
@@ -207,13 +279,13 @@ export function LesionDetails({
         <View key={location.location_id} style={styles.item}>
           <Text style={styles.title}>{location.body_part}</Text>
           {canEdit ? (
-            <View>
+            <View style={styles.locationActions}>
               {canAccess(
                 session,
                 "PATCH",
                 `/lesion-locations/${location.location_id}`,
               )
-                ? button("Đổi tên vị trí", () => {
+                ? locationButton("secondary", "Đổi tên vị trí", () => {
                     setEditingLocation(location.location_id);
                     setBodyPart(location.body_part);
                   })
@@ -224,7 +296,8 @@ export function LesionDetails({
                 `/lesion-locations/${location.location_id}`,
               )
                 ? confirmation === `location-${location.location_id}`
-                  ? button(
+                  ? locationButton(
+                      "delete",
                       "Xác nhận xóa vị trí và các mốc ảnh liên quan",
                       () =>
                         void run(async () => {
@@ -236,7 +309,7 @@ export function LesionDetails({
                             setLocationId(null);
                         }),
                     )
-                  : button("Xóa vị trí", () =>
+                  : locationButton("delete", "Xóa vị trí", () =>
                       setConfirmation(`location-${location.location_id}`),
                     )
                 : null}
@@ -252,7 +325,7 @@ export function LesionDetails({
           ? `/lesion-locations/${editingLocation}`
           : "/lesion-locations",
       ) ? (
-        <View>
+        <View style={styles.locationForm}>
           <TextInput
             accessibilityLabel="Tên vị trí tổn thương"
             placeholder="Ví dụ: cẳng tay trái"
@@ -261,7 +334,8 @@ export function LesionDetails({
             maxLength={100}
             style={styles.input}
           />
-          {button(
+          {locationButton(
+            "primary",
             editingLocation ? "Lưu tên vị trí" : "Thêm vị trí",
             () =>
               void run(async () => {
@@ -275,14 +349,22 @@ export function LesionDetails({
               }),
           )}
           {editingLocation
-            ? button("Hủy đổi tên", () => {
+            ? locationButton("secondary", "Hủy đổi tên", () => {
                 setEditingLocation(null);
                 setBodyPart("");
               })
             : null}
         </View>
       ) : null}
-      {photos.map((photo) => (
+      </Accordion>}
+      {!step && <>
+        <Text style={styles.title}>Hình ảnh theo mốc</Text>
+        <Text style={styles.meta}>Ảnh toàn đợt không gắn với một vị trí cụ thể.</Text>
+        {(['all','start','peak','normal'] as const).map(key=>{
+          const items=photos.filter(p=>key==='all'?p.location_id==null:p.milestone===key);
+          return <Accordion key={key} title={key==='all'?'Toàn đợt':milestones[key]} summary={items.length?items.length+' ảnh':'Chưa có ảnh'}
+            icon="gallery" thumbnail={items.at(-1)?.attachment.file_url} expanded={group===key} toggle={()=>setGroup(group===key?null:key)}>
+      {items.map((photo) => (
         <View key={photo.photo_id} style={styles.item}>
           <Text style={styles.title}>
             {milestones[photo.milestone]} ·{" "}
@@ -292,15 +374,11 @@ export function LesionDetails({
           </Text>
           <Text>
             {new Date(photo.taken_at ?? photo.created_at).toLocaleString(
-              "vi-VN",
+              "vi-VN",{timeZone:"Asia/Ho_Chi_Minh"},
             )}
           </Text>
           {photo.attachment.file_url ? (
-            <Image
-              accessibilityLabel={`Ảnh ${milestones[photo.milestone]}`}
-              source={{ uri: photo.attachment.file_url }}
-              style={styles.image}
-            />
+            <ImageThumbnail label={milestones[photo.milestone]} uri={photo.attachment.file_url}/>
           ) : null}
           <Text>
             Ngứa: {photo.itch_score ?? "—"}/10 · Đau: {photo.pain_score ?? "—"}
@@ -315,7 +393,7 @@ export function LesionDetails({
                 `/lesion-photos/${photo.photo_id}/milestone`,
               )
                 ? button("Sửa mốc và điểm", () => {
-                    setEditingPhoto(photo.photo_id);
+                    setEditingPhoto(photo.photo_id);setStep(2);setLocationId(photo.location_id);setReturning(false);
                     setMilestone(photo.milestone);
                     setScores({
                       itch_score: String(photo.itch_score ?? ""),
@@ -344,96 +422,61 @@ export function LesionDetails({
           ) : null}
         </View>
       ))}
-      {!loading && photos.length === 0 ? (
-        <Text>Chưa có ảnh theo mốc.</Text>
-      ) : null}
-      {confirmation ? button("Hủy xóa", () => setConfirmation(null)) : null}
-      {canEdit &&
-      (editingPhoto
-        ? canAccess(
-            session,
-            "PATCH",
-            `/lesion-photos/${editingPhoto}/milestone`,
-          )
-        : canAccess(session, "POST", "/lesion-photos") &&
-          canAccess(session, "POST", "/image-attachments/upload")) ? (
-        <View style={styles.item}>
-          <Text style={styles.title}>
-            {editingPhoto ? "Chỉnh sửa mốc ảnh" : "Thêm ảnh theo mốc"}
-          </Text>
-          {!editingPhoto ? (
-            <View>
-              {button(locationId === null ? "✓ Toàn đợt" : "Toàn đợt", () =>
-                setLocationId(null),
-              )}
-              {locations.map((location) =>
-                button(
-                  `${locationId === location.location_id ? "✓ " : ""}${location.body_part}`,
-                  () => setLocationId(location.location_id),
-                  location.location_id,
-                ),
-              )}
-            </View>
-          ) : null}
-          {(Object.keys(milestones) as Milestone[]).map((value) =>
-            button(
-              `${milestone === value ? "✓ " : ""}${milestones[value]}`,
-              () => setMilestone(value),
-              value,
-            ),
-          )}
-          {(
-            [
-              ["itch_score", "Mức ngứa (0–10)"],
-              ["pain_score", "Mức đau (0–10)"],
-              ["burn_score", "Mức rát (0–10)"],
-              ["hives_count", "Số sẩn phù"],
-            ] as const
-          ).map(([key, label]) => (
-            <View key={key}>
-              <Text>{label}</Text>
-              <TextInput
-                accessibilityLabel={label}
-                keyboardType="number-pad"
-                value={scores[key]}
-                onChangeText={(value) =>
-                  setScores((current) => ({ ...current, [key]: value }))
-                }
-                style={styles.input}
-              />
-            </View>
-          ))}
-          {button(
-            busy
-              ? "Đang lưu…"
-              : editingPhoto
-                ? "Lưu mốc và điểm"
-                : pendingImage
-                  ? "Thử gắn lại ảnh đã tải"
-                  : "Chọn ảnh và lưu mốc",
-            () => void run(savePhoto),
-          )}
-          {editingPhoto
-            ? button("Hủy sửa mốc", () => {
-                setEditingPhoto(null);
-                setScores({
-                  itch_score: "",
-                  pain_score: "",
-                  burn_score: "",
-                  hives_count: "",
-                });
-              })
-            : null}
-        </View>
-      ) : (
-        <Text>Chỉ xem dữ liệu theo dõi.</Text>
-      )}
+
+            {canEdit && canAccess(session,'POST','/lesion-photos') && canAccess(session,'POST','/image-attachments/upload') &&
+              <ImageUploader busy={busy} onPick={source=>{setMilestone(key==='all'?'start':key);setLocationId(null);void selectPhoto(source)}}/>}
+          </Accordion>
+        })}
+        {confirmation ? button("Hủy xóa", () => setConfirmation(null)) : null}
+        {photos.length>0 && <Accordion title="Lịch sử diễn biến" icon="tracking" summary={photos.length+' ghi nhận'}>
+          {[...photos].reverse().map(p=><View key={p.photo_id} style={styles.item}><Text style={styles.title}>{milestones[p.milestone]} · {locations.find(l=>l.location_id===p.location_id)?.body_part??'Toàn đợt'}</Text>
+          <Text style={styles.meta}>{new Date(p.taken_at??p.created_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</Text>
+          <Text>Ngứa {p.itch_score??'—'}/10 · Đau {p.pain_score??'—'}/10</Text></View>)}
+        </Accordion>}
+      </>}
+      {!!step && canEdit && <View style={styles.item}>
+        <Text style={styles.title}>{editingPhoto?'Chỉnh sửa mốc ảnh':'Ghi nhận diễn biến'} · Bước {editingPhoto?step-1:step}/{editingPhoto?2:3}</Text>
+        <View style={{height:5,backgroundColor:appColors.border,borderRadius:4}}><View style={{height:5,borderRadius:4,backgroundColor:appColors.primary,width:editingPhoto?(step===2?'50%':'100%'):step===1?'33%':step===2?'67%':'100%'}}/></View>
+        {selectedAsset && <ImageThumbnail uri={selectedAsset.uri} label="ảnh tổn thương" remove={busy?undefined:()=>confirmDiscard(resetPhoto)}/>}
+        {step===1 && <>
+          <EventField label="Ngày ghi nhận" value={taken} minimum={earliest} onChange={setTaken}/>
+          {timeError && <Text style={styles.error}>{timeError}</Text>}
+          <Text style={styles.title}>Vị trí tổn thương</Text>
+          {button(locationId===null?'✓ Toàn đợt':'Toàn đợt',()=>setLocationId(null))}
+          {locations.map(l=>button((locationId===l.location_id?'✓ ':'')+l.body_part,()=>setLocationId(l.location_id),l.location_id))}
+        </>}
+        {step===2 && <>
+          <Text style={styles.title}>Mốc diễn biến</Text>
+          {(Object.keys(milestones) as Milestone[]).map(k=>button((milestone===k?'✓ ':'')+milestones[k],()=>setMilestone(k),k))}
+          {([['itch_score','Mức ngứa (0–10)'],['pain_score','Mức đau (0–10)'],['burn_score','Mức rát (0–10)']] as const).map(([key,label])=>
+            <ScoreSlider key={key} label={label} value={scores[key]} onChange={v=>setScores(old=>({...old,[key]:v}))}/>)}
+          <Text>Số sẩn phù</Text>
+          <TextInput accessibilityLabel="Số sẩn phù" keyboardType="number-pad" style={styles.input} value={scores.hives_count} onChangeText={v=>setScores(old=>({...old,hives_count:v}))}/>
+          {scores.hives_count!=='' && (!/^\d+$/.test(scores.hives_count)||Number(scores.hives_count)>2147483647) && <Text style={styles.error}>Số sẩn phù phải là số nguyên không âm hợp lệ.</Text>}
+        </>}
+        {step===3 && <>
+          <Text style={styles.title}>Xác nhận thông tin</Text>
+          {!editingPhoto && <ReviewSection title="Thông tin ghi nhận" value={taken.replace('T',' ')+' · '+(location?.body_part??'Toàn đợt')} edit={busy?undefined:()=>{setReturning(true);setStep(1)}}/>}
+          <ReviewSection title={milestones[milestone]} value={'Ngứa: '+(scores.itch_score||'—')+'/10 · Đau: '+(scores.pain_score||'—')+'/10 · Rát: '+(scores.burn_score||'—')+'/10 · Số sẩn phù: '+(scores.hives_count||'—')} edit={busy?undefined:()=>{setReturning(true);setStep(2)}}/>
+        </>}
+        {busy && <ActivityIndicator color={appColors.primary}/>}
+        {step===3 ? button(busy?'Đang lưu…':pendingImage?'Thử gắn lại ảnh đã tải':'Lưu ghi nhận',()=>void run(savePhoto)) :
+          button(returning||step===2?'Xác nhận':'Tiếp tục',()=>{
+            if(step===1 && timeError)return;
+            if(step===2 && scores.hives_count!=='' && (!/^\d+$/.test(scores.hives_count)||Number(scores.hives_count)>2147483647))return;
+            setStep(returning?3:step+1);setReturning(false)
+          })}
+        {step>(editingPhoto?2:1) && button('Quay lại',()=>{setStep(step-1);setReturning(false)})}
+        {button('Hủy',()=>confirmDiscard(resetPhoto))}
+      </View>}
+      {!canEdit && <Text>Chỉ xem dữ liệu theo dõi.</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginTop: 20, gap: 12 },
+  meta:{fontSize:13,color:appColors.muted},
+  container: { marginTop: 8, gap: 12 },
   title: { color: appColors.ink, fontWeight: "700", fontSize: 16 },
   item: {
     borderTopWidth: 1,
@@ -441,13 +484,31 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     gap: 8,
   },
-  button: { paddingVertical: 10, minHeight: 44 },
+  button: { backgroundColor:appColors.primarySoft,borderRadius:12,alignItems:"center",justifyContent:"center",padding: 10, minHeight: 48 },
+  locationActions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  locationForm: { gap: 10 },
+  locationButton: {
+    flexGrow: 1,
+    minWidth: 120,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: appColors.muted,
+    backgroundColor: appColors.surface,
+  },
+  photoButton: { flexBasis: 0, minWidth: 110, minHeight: 56 },
+  primaryButton: { backgroundColor: appColors.primary, borderColor: appColors.primary },
+  deleteButton: { backgroundColor: appColors.dangerSoft, borderColor: appColors.danger },
+  locationLabel: { fontSize: 16, fontWeight: "700", textAlign: "center", color: appColors.ink },
   action: { color: appColors.primary, fontWeight: "600" },
   input: {
     borderWidth: 1,
     borderColor: appColors.border,
-    borderRadius: 8,
-    minHeight: 44,
+    fontSize:16,borderRadius: 12,
+    minHeight: 48,
     padding: 10,
     color: appColors.ink,
   },

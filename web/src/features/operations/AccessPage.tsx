@@ -7,11 +7,12 @@ import { RolePermissions } from "./RolePermissions";
 import { describePermission, displayRole } from "./access-labels";
 import { useAuth } from "@/features/auth/auth-context";
 import { allPages, label, message, useApi, useData, type Row } from "./api";
-import { Alert, ResourcePanel, Tabs, type Field } from "./shared";
+import { Alert, Confirm, ResourcePanel, Tabs, type Field } from "./shared";
 
 function AssignmentPanel({ kind }: { kind: "role" | "permission" }) {
   const { can } = useAuth();
   const api = useApi();
+  const [review, setReview] = useState(false);
   const role = kind === "role";
   const parents = useData<Row[]>(role ? "/roles" : "/permissions", []);
   const [options, setOptions] = useState<Row[]>([]);
@@ -105,6 +106,12 @@ function AssignmentPanel({ kind }: { kind: "role" | "permission" }) {
       className="ops-resource"
     >
       <div className="ops-form">
+        {review && <Confirm
+          title={role ? "Cập nhật quyền của vai trò?" : "Cập nhật API của quyền?"}
+          description={`Áp dụng ${selected.size} lựa chọn cho “${label(parents.data.find(item => String(item.id) === parent)?.name)}”. Các tài khoản liên quan sẽ chịu ảnh hưởng.`}
+          onClose={() => setReview(false)}
+          onConfirm={save}
+        />}
         <Alert>{parents.error}</Alert>
         <div className="ops-toolbar">
           <label className="ops-filter">
@@ -205,7 +212,7 @@ function AssignmentPanel({ kind }: { kind: "role" | "permission" }) {
                       `${root}/${role ? "role" : "permission"}/:parent/${role ? "permission" : "endpoint"}/:child`,
                     ))
                 }
-                onClick={() => void save()}
+                onClick={() => setReview(true)}
               >
                 {busy ? "Đang lưu…" : "Lưu phân quyền"}
               </Button>
@@ -335,7 +342,7 @@ export function AccessPage() {
   ];
   return (
     <div className="access-page">
-      <PageHeader
+      <PageHeader icon="shield"
         eyebrow="BẢO MẬT HỆ THỐNG"
         title="Phân quyền"
         description="Chọn vai trò và thiết lập các chức năng được phép sử dụng."

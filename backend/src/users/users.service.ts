@@ -1,3 +1,4 @@
+import { birthYearLimit } from '../common/event-time.js';
 import { Injectable } from '@nestjs/common';
 import { hash } from 'bcryptjs';
 import { DatabaseService, fail, success } from '../common/database.service.js';
@@ -23,7 +24,7 @@ const userFields: Fields = {
   is_active: int(0, 1),
 };
 const patientFields: Fields = {
-  year_of_birth: int(1900, 2100, true),
+  get year_of_birth() { return int(1900, birthYearLimit(), true); },
   career: str(150, true),
   ethnic: str(50, true),
   hamlet_address: str(150, true),

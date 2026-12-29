@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Icon } from '@/components/ui/icon';
+import { useAuth } from '@/features/auth/auth-context';
+import { roleFromId } from '@/features/auth/auth-types';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Panel } from '@/components/ui/panel';
@@ -388,9 +391,11 @@ function QuestionEditor({
 
 function TemplateBuilder({
   templateId,
+  readOnly,
   onBack,
 }: {
   templateId: string;
+  readOnly: boolean;
   onBack: () => void;
 }) {
   const api = useApi();
@@ -428,9 +433,10 @@ function TemplateBuilder({
         ← Danh sách mẫu phiếu
       </Button>
       <PageHeader
-        eyebrow={`THIẾT KẾ MẪU · ${templateId}`}
+        eyebrow={`${readOnly ? 'CHI TIẾT MẪU' : 'THIẾT KẾ MẪU'} · ${templateId}`}
         title={label(template.data.name)}
-        description="Sắp xếp các phần, câu hỏi và lựa chọn. Mẫu đã có bệnh án sẽ được bảo vệ khỏi thay đổi cấu trúc."
+        showTitle
+        description={readOnly ? 'Xem các phần, câu hỏi và lựa chọn trong mẫu phiếu.' : 'Sắp xếp các phần, câu hỏi và lựa chọn. Mẫu đã có bệnh án sẽ được bảo vệ khỏi thay đổi cấu trúc.'}
         actions={
           <Button permission={['POST', `/templates/${templateId}/sections`]}
             disabled={template.loading || Boolean(template.error)}
@@ -568,7 +574,7 @@ function TemplateBuilder({
         ))
       ) : (
         <div className="ops-state">
-          Mẫu chưa có phần nào. Thêm phần để bắt đầu thiết kế.
+          Mẫu chưa có phần nào.{!readOnly && ' Thêm phần để bắt đầu thiết kế.'}
         </div>
       )}
       {sectionEditor ? (
@@ -613,30 +619,51 @@ function TemplateBuilder({
 }
 
 export function TemplatesPage() {
+  const { session } = useAuth();
+  const readOnly = !session || roleFromId(session.user) !== 'admin';
   const [selected, setSelected] = useState('');
   const [active, setActive] = useState('');
+  const [grid, setGrid] = useState(true);
   return selected ? (
-    <TemplateBuilder templateId={selected} onBack={() => setSelected('')} />
+    <TemplateBuilder templateId={selected} readOnly={readOnly} onBack={() => setSelected('')} />
   ) : (
     <div className="templates-page">
-      <PageHeader
+      <PageHeader icon="template"
         eyebrow="BIỂU MẪU KHÁM BỆNH"
         title="Mẫu phiếu"
-        description="Tạo mẫu khám và thiết kế các phần, câu hỏi, lựa chọn theo nhu cầu chuyên môn."
+        description={readOnly ? 'Chọn một mẫu phiếu để xem nội dung chi tiết.' : 'Tạo mẫu khám và thiết kế các phần, câu hỏi, lựa chọn theo nhu cầu chuyên môn.'}
       />
       <ResourcePanel
         key={active}
-        title="Danh sách mẫu phiếu"
+        title="Thư viện mẫu phiếu"
         path="/templates"
         listPath={`/templates/all${active ? `?is_active=${active}` : ''}`}
         fields={templateFields}
         paginated
         pageSize={4}
-        toolbar={<label className="template-status-filter"><span>Trạng thái</span>
+        renderCard={grid ? row => (
+          <>
+            <div className="template-meta">
+              <span><Icon name="template" size={21} /></span>
+              <span className={`template-status${String(row.is_active) === '1' ? ' is-active' : ''}`}>
+                {String(row.is_active) === '1' ? 'Hoạt động' : 'Ngừng sử dụng'}
+              </span>
+            </div>
+            <h3>{label(row.name)}</h3>
+            <p>{label(row.code_template)} · Phiên bản {label(row.version)}</p>
+          </>
+        ) : undefined}
+        toolbar={<>
+          <div role="group" aria-label="Kiểu hiển thị" className="view-switch">
+            <button type="button" title="Dạng thẻ" aria-label="Dạng thẻ" aria-pressed={grid} onClick={() => setGrid(true)}><Icon name="dashboard" size={17} /></button>
+            <button type="button" title="Dạng bảng" aria-label="Dạng bảng" aria-pressed={!grid} onClick={() => setGrid(false)}><Icon name="menu" size={17} /></button>
+          </div>
+          <label className="template-status-filter"><span>Trạng thái</span>
           <select value={active} onChange={(event) => setActive(event.target.value)}>
             <option value="">Tất cả</option><option value="1">Hoạt động</option><option value="0">Ngừng sử dụng</option>
           </select>
-        </label>}
+          </label>
+        </>}
         columns={[
           { key: 'code_template', label: 'MÃ MẪU' },
           { key: 'name', label: 'TÊN MẪU' },
@@ -653,9 +680,10 @@ export function TemplatesPage() {
             permission={['GET', `/templates/${row.code_template}`]}
             size="small"
             variant="quiet"
+            icon={<Icon name="settings" size={15} />}
             onClick={() => setSelected(String(row.code_template))}
           >
-            Thiết kế
+            {readOnly ? 'Xem chi tiết' : 'Thiết kế'}
           </Button>
         )}
       />

@@ -1,6 +1,8 @@
+import {ImageUploader} from '@/components/ui/clinical-controls';
+import {chooseImages} from '@/features/records/record-image-workflows';
 import { canOpenMobilePage } from "@/features/navigation/workspace-navigation";
 import { useCallback, useState } from "react";
-import * as ImagePicker from "expo-image-picker";
+
 import { router, useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
@@ -42,17 +44,13 @@ export default function AccountScreen() {
     }, []),
   );
 
-  async function changeAvatar() {
+  async function changeAvatar(source:'camera'|'library') {
     if (!session || isAvatarSaving) return;
     setAvatarError("");
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-      if (result.canceled) return;
+      const result=await chooseImages(false,source,true);
+      if(!result)return;
+      if(result.error){setAvatarError(result.error);return}
       const asset = result.assets[0];
       const validation = validateAvatar(asset);
       if (validation) {
@@ -135,13 +133,7 @@ export default function AccountScreen() {
             patientAccount && styles.patientIdentityCard,
           ]}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Thay ảnh đại diện"
-            accessibilityState={{ disabled: isAvatarSaving }}
-            disabled={isAvatarSaving}
-            onPress={() => void changeAvatar()}
-            style={styles.avatarControl}
+          <ImageUploader label="Thay ảnh đại diện" busy={isAvatarSaving} onPick={changeAvatar}><View style={styles.avatarControl}
           >
             <View style={styles.avatar}>
               {avatarAvailable && avatarSource(session, avatarVersion) ? (
@@ -157,9 +149,9 @@ export default function AccountScreen() {
               )}
             </View>
             <View style={styles.editBadge}>
-              <Text style={styles.editGlyph}>✎</Text>
+              <Text style={styles.editGlyph}>＋</Text>
             </View>
-          </Pressable>
+          </View></ImageUploader>
           {isAvatarSaving && (
             <ActivityIndicator
               color={appColors.primary}
@@ -227,20 +219,20 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  patientSafeArea: { backgroundColor: "#F7F6F2" },
+  patientSafeArea: { backgroundColor: "#F5F7FB" },
   content: {
     flexGrow: 1,
     width: "100%",
     maxWidth: 780,
     alignSelf: "center",
-    paddingHorizontal: 22,
+    paddingHorizontal: 16,
     paddingTop: 32,
     paddingBottom: 40,
   },
   contentWide: { paddingHorizontal: 32 },
   eyebrow: {
     color: appColors.primaryDark,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1.1,
     fontFamily: typography.bold,
   },
@@ -248,7 +240,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
     color: appColors.ink,
     fontSize: 30,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.extraBold,
   },
   identityCard: {
@@ -314,7 +306,7 @@ const styles = StyleSheet.create({
   avatarText: {
     color: appColors.primary,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.extraBold,
   },
   sectionTitle: {
@@ -322,7 +314,7 @@ const styles = StyleSheet.create({
     marginBottom: 13,
     color: appColors.ink,
     fontSize: 21,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   links: { gap: 10 },
@@ -347,7 +339,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 14,
   },
-  linkGlyph: { color: appColors.primary, fontSize: 24, fontWeight: "700" },
+  linkGlyph: { color: appColors.primary, fontSize: 24, fontWeight: "600" },
   linkTitle: {
     color: appColors.ink,
     fontFamily: typography.extraBold,
@@ -363,7 +355,7 @@ const styles = StyleSheet.create({
   arrow: {
     color: appColors.primary,
     fontSize: 25,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.extraBold,
   },
   logoutButton: {
@@ -379,7 +371,7 @@ const styles = StyleSheet.create({
   logoutText: {
     color: "#A04440",
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   pressed: { opacity: 0.75 },

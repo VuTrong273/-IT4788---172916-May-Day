@@ -1,3 +1,4 @@
+import { pastTimestamp as timestamp, assertOnset } from '../common/event-time.js';
 import { Injectable } from '@nestjs/common';
 import type pg from 'pg';
 import type { AuthenticatedUser } from '../auth/jwt-auth.guard.js';
@@ -5,17 +6,6 @@ import { DatabaseService, fail, success } from '../common/database.service.js';
 import { id, object, text } from '../common/validation.js';
 import { PatientAccessService, stringNumbers } from './access.service.js';
 import { ImagesService } from './images.service.js';
-
-function timestamp(value: unknown) {
-  if (value === null) return null;
-  if (
-    typeof value !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}T/.test(value) ||
-    !Number.isFinite(Date.parse(value))
-  )
-    fail('2006', 'Invalid timestamp');
-  return new Date(value).toISOString();
-}
 
 function locationFields(body: unknown, creating: boolean) {
   const input = object(body);
@@ -195,6 +185,7 @@ export class LesionDetailsService {
     const { input, values } = locationFields(body, true);
     return this.db.transaction(async (tx) => {
       const episode = await this.episode(tx, user, input.episode_id, true);
+      assertOnset(values.occurred_at, episode.occurred_at);
       const keys = Object.keys(values);
       const row = (
         await tx.query(
@@ -229,6 +220,12 @@ export class LesionDetailsService {
           location.location_id,
         ]);
         return success({});
+      }
+      if (changes.occurred_at) {
+        const episode = await this.episode(tx, user, location.episode_id, true);
+        assertOnset(changes.occurred_at, episode.occurred_at);
+        const earlier = await tx.query('SELECT 1 FROM lesion_photos WHERE location_id=$1 AND taken_at < $2 LIMIT 1', [location.location_id, changes.occurred_at]);
+        if (earlier.rowCount) fail('2006', 'Thời điểm khởi phát không được sau ảnh đã lưu.');
       }
       const row = (
         await tx.query(
@@ -270,6 +267,8 @@ export class LesionDetailsService {
           : await this.location(tx, user, input.location_id, true);
       if (location && location.episode_id !== episode.episode_id)
         fail('7002', 'Location does not belong to this episode', 400);
+      assertOnset(values.taken_at, episode.occurred_at);
+      assertOnset(values.taken_at, location?.occurred_at);
       const attachment = (
         await tx.query(
           'SELECT * FROM media_attachments WHERE attachment_id=$1 FOR UPDATE',

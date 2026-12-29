@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   label: {
     color: '#344F63',
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 
   inputContainer: {
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
 
   accessory: {
     minWidth: 62,
-    minHeight: 44,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'absolute',
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   accessoryText: {
     color: '#07518A',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 
   inputError: {
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   },
 
   errorText: {
-    color: '#A62F3D',
+    color: '#B91C1C',
     fontSize: 13,
     lineHeight: 18,
   },

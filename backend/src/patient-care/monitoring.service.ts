@@ -1,9 +1,11 @@
+import { pastTimestamp } from '../common/event-time.js';
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/jwt-auth.guard.js';
 import { DatabaseService, fail, success } from '../common/database.service.js';
 import { id, object, text } from '../common/validation.js';
 import {
   PatientAccessService,
+  checkPastDate,
   dateOnly,
   stringNumbers,
 } from './access.service.js';
@@ -37,10 +39,7 @@ export class MonitoringService {
   createScore(user: AuthenticatedUser, body: unknown) {
     const input = object(body);
     const scoreDate = dateOnly(input.score_date);
-    const today = new Date().toLocaleDateString('en-CA', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-    });
-    if (scoreDate > today) fail('2006', 'Cannot score a future date');
+    checkPastDate(scoreDate);
     const score = (value: unknown, code: string) => {
       if (
         (typeof value !== 'string' && typeof value !== 'number') ||
@@ -162,9 +161,7 @@ export class MonitoringService {
         continue;
       }
       if (key === 'occurred_at') {
-        if (typeof value !== 'string' || !Number.isFinite(Date.parse(value)))
-          fail('2006', 'Invalid timestamp');
-        values[key] = new Date(value).toISOString();
+        values[key] = pastTimestamp(value);
       } else if (key === 'context_tags') {
         let parsed: unknown;
         try {
@@ -279,6 +276,13 @@ export class MonitoringService {
           episode.episode_id,
         ]);
         return success({});
+      }
+      if (changes?.occurred_at) {
+        const earlier = await tx.query(
+          'SELECT 1 FROM lesion_photos WHERE episode_id=$1 AND taken_at < $2 UNION ALL SELECT 1 FROM lesion_locations WHERE episode_id=$1 AND occurred_at < $2 LIMIT 1',
+          [episode.episode_id, changes.occurred_at],
+        );
+        if (earlier.rowCount) fail('2006', 'Thời điểm khởi phát không được sau các ghi nhận đã lưu.');
       }
       const keys = Object.keys(changes!);
       const updated = await tx.query(

@@ -9,7 +9,7 @@ import { authApi } from './auth-api';
 
 function recoveryError(caught: unknown) {
   if (caught instanceof ApiError) {
-    if (caught.code === '9903') return 'Máy chủ chưa gửi được email. Vui lòng báo quản trị viên kiểm tra cấu hình Gmail.';
+    if (caught.code === '9903' || caught.status === 502) return 'Chưa gửi được mã OTP đến email. Vui lòng thử lại sau. Nếu lỗi tiếp diễn, hãy liên hệ bộ phận hỗ trợ.';
     if (caught.code === '3004') return 'Mã OTP không đúng. Vui lòng kiểm tra lại.';
     if (caught.code === '3005') return 'Mã OTP đã hết hạn. Hãy yêu cầu mã mới.';
   }
@@ -144,7 +144,7 @@ export function ForgotPasswordPage() {
             <h2 className="login-card-title">{step === 'email' ? 'QUÊN MẬT KHẨU' : 'XÁC MINH MÃ OTP'}</h2>
             <p className="login-card-subtitle">
               {step === 'email'
-                ? 'Nhập email khôi phục đã đăng ký để nhận mã OTP'
+                ? 'Nhập email khôi phục đã xác minh trước đó để nhận OTP. Bạn không cần mật khẩu cũ.'
                 : `Nhập mã OTP 6 số nếu email ${email.trim().toLowerCase()} đã được xác minh. Mã có hiệu lực 10 phút.`}
             </p>
           </div>

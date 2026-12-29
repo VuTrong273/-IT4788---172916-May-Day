@@ -1,3 +1,4 @@
+import { today } from '@/features/event-time';
 
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,13 +17,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { authApi } from '@/features/auth/auth-api';
 import { useIntakeStore } from '@/features/intake/intake-store';
+import { markFirstIntakePending } from '@/features/auth/session';
 import { styles } from '@/features/auth/login-styles';
 import {
   INTAKE_DURATION_OPTIONS,
   isIntakeDuration,
 } from '@/features/red-flag/red-flag-content';
 import { redFlagStyles } from '@/features/red-flag/red-flag-styles';
-import { startIntakeAfterSignup } from '@/features/red-flag/start-intake';
 
 const phonePattern = /^(03|05|07|08|09)[0-9]{8}$/;
 
@@ -35,7 +36,7 @@ const genderOptions = [
 
 export default function SignupScreen() {
   // Có `intake` khi đến từ màn sàng lọc "Báo động đỏ" (lt6w | gte6w).
-  const params = useLocalSearchParams<{ intake?: string }>();
+  const params = useLocalSearchParams<{ intake?: string; onboarding?: string; fromIdentify?: string }>();
   const intake = isIntakeDuration(params.intake) ? params.intake : null;
   const intakeBranch = INTAKE_DURATION_OPTIONS.find(
     (option) => option.value === intake,
@@ -85,9 +86,9 @@ export default function SignupScreen() {
       yearOfBirth &&
       (!/^\d{4}$/.test(yearOfBirth) ||
         Number(yearOfBirth) < 1900 ||
-        Number(yearOfBirth) > 2100)
+        Number(yearOfBirth) > Number(today().slice(0, 4)))
     ) {
-      setErrorMessage('Năm sinh phải từ 1900 đến 2100.');
+      setErrorMessage('Năm sinh phải từ 1900 đến năm hiện tại.');
       return;
     }
 
@@ -95,7 +96,7 @@ export default function SignupScreen() {
     setErrorMessage('');
 
     try {
-      await authApi.signup({
+      const created = await authApi.signup({
         full_name: name,
         phone,
         password,
@@ -105,25 +106,18 @@ export default function SignupScreen() {
           : {}),
       });
 
-      if (!intake) {
-        router.replace('/login?role=patient&registered=1');
+      if (intake) useIntakeStore.getState().reset();
+      await markFirstIntakePending(created.data.user_id).catch(() => undefined);
+
+      if (params.onboarding === '1') {
+        router.replace({
+          pathname: '/login',
+          params: { registered: '1', onboarding: '1', ...(params.fromIdentify === '1' ? { fromIdentify: '1' } : {}) },
+        });
         return;
       }
 
-      // Câu trả lời khai báo trước đăng ký chỉ lưu trên máy, chưa gửi máy chủ: xoá đi.
-      useIntakeStore.getState().reset();
-
-      const outcome = await startIntakeAfterSignup({ phone, password, intake });
-      if (outcome.kind === 'record') {
-        router.replace({
-          pathname: '/medical-records/[id]',
-          params: { id: String(outcome.recordId) },
-        });
-      } else if (outcome.kind === 'signed_in') {
-        router.replace('/home');
-      } else {
-        router.replace('/login?role=patient&registered=1');
-      }
+      router.replace('/login?role=patient&registered=1&onboarding=1');
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Đăng ký thất bại.',
@@ -145,7 +139,7 @@ export default function SignupScreen() {
         <View style={styles.backgroundOverlay} />
 
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'web' ? undefined : 'padding'}
           style={styles.keyboardView}
         >
           <ScrollView
@@ -220,7 +214,7 @@ export default function SignupScreen() {
                     </Text>
                     <Text style={redFlagStyles.screeningNoticeText}>
                       Không có dấu hiệu nguy hiểm · Nhánh {intakeBranch}. Tạo tài
-                      khoản xong, ứng dụng mở ngay phiếu khai báo phù hợp.
+                      khoản xong, hãy đăng nhập để tiếp tục khai báo.
                     </Text>
                   </View>
                 ) : null}
@@ -273,16 +267,16 @@ export default function SignupScreen() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             borderWidth: 1,
-                            borderColor: selected ? '#168ACB' : '#D9EAF4',
+                            borderColor: selected ? '#1764C0' : '#D9EAF4',
                             borderRadius: 10,
                             backgroundColor: selected ? '#E7F3FA' : '#FFFFFF',
                           }}
                         >
                           <Text
                             style={{
-                              color: selected ? '#168ACB' : '#71899A',
+                              color: selected ? '#1764C0' : '#71899A',
                               fontSize: 14,
-                              fontWeight: '700',
+                              fontWeight: '600',
                             }}
                           >
                             {option.label}
@@ -358,11 +352,7 @@ export default function SignupScreen() {
                   ]}
                 >
                   <Text style={styles.authPrimaryButtonText}>
-                    {isSubmitting
-                      ? 'ĐANG ĐĂNG KÝ...'
-                      : intake
-                        ? 'ĐĂNG KÝ VÀ BẮT ĐẦU KHAI BÁO'
-                        : 'ĐĂNG KÝ'}
+                    {isSubmitting ? 'ĐANG ĐĂNG KÝ...' : 'ĐĂNG KÝ'}
                   </Text>
                 </Pressable>
 

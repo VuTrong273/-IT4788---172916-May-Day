@@ -1,11 +1,15 @@
+import {ImageUploader} from '@/components/ui/clinical-controls';
+import {chooseImages} from '@/features/records/record-image-workflows';
 import { canAccess } from "@/features/auth/permissions";
 import { useAuthenticatedSession } from "@/features/auth/use-authenticated-session";
 import { useEffect, useState } from "react";
-import * as ImagePicker from "expo-image-picker";
+import type * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -256,16 +260,12 @@ export default function ProfileScreen() {
     setSuccessMessage("");
   }
 
-  async function chooseAvatar() {
+  async function chooseAvatar(source:'camera'|'library') {
     setAvatarError("");
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-      if (result.canceled) return;
+      const result=await chooseImages(false,source,true);
+      if(!result)return;
+      if(result.error){setAvatarError(result.error);return}
       const asset = result.assets[0];
       const error = validateAvatar(asset);
       if (error) {
@@ -324,6 +324,7 @@ export default function ProfileScreen() {
       style={[styles.safeArea, patientAccount && styles.patientSafeArea]}
       edges={["bottom"]}
     >
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={[
           styles.container,
@@ -384,12 +385,7 @@ export default function ProfileScreen() {
               ]}
             >
               <View style={styles.profileHeader}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Chỉnh sửa ảnh đại diện"
-                  disabled={avatarSaving}
-                  onPress={() => void chooseAvatar()}
-                  style={styles.avatarTap}
+                <ImageUploader label="Thay ảnh đại diện" busy={avatarSaving} onPick={chooseAvatar}><View style={styles.avatarTap}
                 >
                   <View style={styles.avatarFrame}>
                     {avatarPreview ? (
@@ -416,10 +412,10 @@ export default function ProfileScreen() {
                       accessibilityElementsHidden
                       style={styles.avatarEditIcon}
                     >
-                      ✎
+                      ＋
                     </Text>
                   </View>
-                </Pressable>
+                </View></ImageUploader>
                 <View style={styles.identityCopy}>
                   <Text
                     numberOfLines={2}
@@ -746,6 +742,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -801,7 +798,7 @@ function ProfileRow({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: appColors.canvas },
-  patientSafeArea: { backgroundColor: "#F7F6F2" },
+  patientSafeArea: { backgroundColor: "#F5F7FB" },
   container: {
     flexGrow: 1,
     width: "100%",
@@ -814,11 +811,11 @@ const styles = StyleSheet.create({
   containerWide: { paddingHorizontal: 32, paddingTop: 28 },
   backButton: {
     alignSelf: "flex-start",
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: "center",
     paddingRight: 12,
   },
-  backButtonText: { color: appColors.primary, fontSize: 15, fontWeight: "700" },
+  backButtonText: { color: appColors.primary, fontSize: 15, fontWeight: "600" },
   title: {
     marginTop: 6,
     color: appColors.ink,
@@ -829,7 +826,7 @@ const styles = StyleSheet.create({
   patientEyebrow: {
     marginTop: 12,
     color: appColors.primaryDark,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1.1,
     fontFamily: typography.bold,
   },
@@ -857,8 +854,8 @@ const styles = StyleSheet.create({
   },
   patientIdentityCard: {
     marginTop: 14,
-    backgroundColor: "#A62F3D",
-    borderColor: "#A62F3D",
+    backgroundColor: "#1764C0",
+    borderColor: "#1764C0",
   },
   identityCardWide: { width: 300 },
   profileHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
@@ -876,7 +873,7 @@ const styles = StyleSheet.create({
   avatarInitial: {
     color: appColors.primaryDark,
     fontSize: 38,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   avatarEditBadge: {
     position: "absolute",
@@ -895,10 +892,10 @@ const styles = StyleSheet.create({
     color: appColors.surface,
     fontSize: 20,
     lineHeight: 24,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   identityCopy: { flex: 1, minWidth: 0 },
-  identityName: { color: appColors.ink, fontSize: 18, fontWeight: "800" },
+  identityName: { color: appColors.ink, fontSize: 18, fontWeight: "600" },
   identityMeta: { marginTop: 5, color: appColors.muted, fontSize: 13 },
   patientIdentityName: { color: "#FFFFFF" },
   patientIdentityMeta: { color: "#CDDFDB", fontSize: 14 },
@@ -918,7 +915,7 @@ const styles = StyleSheet.create({
   avatarButtonText: {
     color: appColors.primaryDark,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   avatarSecondaryButton: {
     minHeight: 40,
@@ -929,7 +926,7 @@ const styles = StyleSheet.create({
   avatarSecondaryText: {
     color: appColors.primaryDark,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   patientAvatarSecondaryText: { color: "#CDDFDB" },
   card: {
@@ -947,7 +944,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     color: appColors.ink,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   infoGrid: { width: "100%" },
   infoGridWide: { flexDirection: "row", flexWrap: "wrap", columnGap: 16 },
@@ -1001,11 +998,11 @@ const styles = StyleSheet.create({
     borderColor: appColors.primary,
     backgroundColor: appColors.primarySoft,
   },
-  genderOptionText: { color: appColors.muted, fontSize: 14, fontWeight: "700" },
+  genderOptionText: { color: appColors.muted, fontSize: 14, fontWeight: "600" },
   genderOptionTextSelected: {
     color: appColors.primary,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
   primaryButton: {
@@ -1021,7 +1018,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: appColors.surface,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   secondaryButton: {
@@ -1034,7 +1031,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: appColors.primary,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
     fontFamily: typography.medium,
   },
   disabledButton: { opacity: 0.6 },

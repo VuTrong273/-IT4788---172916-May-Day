@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthLayout } from '@/features/auth/components/auth-layout';
 import { branchForDuration } from '@/features/intake/intake-content';
+import { hasLoggedInBefore } from '@/features/auth/session';
 import { redFlagApi } from '@/features/red-flag/red-flag-api';
 import {
   BUNDLED_RED_FLAG_CONFIG,
@@ -57,7 +58,11 @@ export default function RedFlagScreen() {
     try {
       const result = await redFlagApi.evaluate(config, answers);
       if (result.result === 'red_flag') setAlertVisible(true);
-      else setStage('duration');
+      else {
+        const returningPatient = await hasLoggedInBefore();
+        if (returningPatient) router.replace('/login');
+        else setStage('duration');
+      }
     } finally {
       setEvaluating(false);
     }
@@ -148,6 +153,9 @@ export default function RedFlagScreen() {
             ]}
           >
             <Text style={s.dangerButtonText}>Tiếp tục</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.replace('/identify')} style={s.textLink}>
+            <Text style={s.textLinkText}>Bỏ qua khai báo và tiếp tục định danh</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"

@@ -1,8 +1,8 @@
+import { ImageThumbnail, ImageUploader } from '@/components/ui/clinical-controls';
 import { useCallback, useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   ActivityIndicator,
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,6 +13,7 @@ import {
 import { appColors } from '@/constants/app-theme';
 import type { Session } from '@/features/auth/session';
 import { canAccess } from '@/features/auth/permissions';
+import { getDemoRole } from '@/features/navigation/feature-routes';
 import type { MedicalRecordAnswer, TemplateQuestion } from '@/features/doctor/medical-records-api';
 import { medicalRecordsApi } from '@/features/doctor/medical-records-api';
 import {
@@ -59,50 +60,57 @@ export async function appendImage(form: FormData, field: string, asset: Selected
   } as unknown as Blob);
 }
 
-export async function chooseImages(multiple: boolean): Promise<{
+export async function chooseImages(multiple: boolean, source: 'library' | 'camera' = 'library', avatar=false): Promise<{
   assets: SelectedImage[];
   error?: string;
 } | null> {
   if (Platform.OS !== 'web') {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
         return {
           assets: [],
-          error: 'Chưa được cấp quyền chọn ảnh. Hãy bật quyền Ảnh trong Cài đặt thiết bị hoặc tiếp tục không đính kèm ảnh.',
+          error: source === 'camera'
+            ? 'Chưa được cấp quyền chụp ảnh. Hãy bật quyền Camera trong Cài đặt thiết bị.'
+            : 'Chưa được cấp quyền chọn ảnh. Hãy bật quyền Ảnh trong Cài đặt thiết bị hoặc tiếp tục không đính kèm ảnh.',
         };
       }
     } catch {
       return {
         assets: [],
-        error: 'Không thể kiểm tra quyền truy cập ảnh. Hãy kiểm tra quyền Ảnh trong Cài đặt thiết bị.',
+        error: source === 'camera'
+          ? 'Không thể kiểm tra quyền Camera. Hãy kiểm tra quyền trong Cài đặt thiết bị.'
+          : 'Không thể kiểm tra quyền truy cập ảnh. Hãy kiểm tra quyền Ảnh trong Cài đặt thiết bị.',
       };
     }
   }
 
   try {
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
-      allowsMultipleSelection: multiple,
-      selectionLimit: multiple ? 10 : 1,
       quality: 1,
-    });
+      ...(avatar?{allowsEditing:true,aspect:[1,1] as [number,number]}:{}),
+      ...(source === 'library' ? {
+        allowsMultipleSelection: multiple,
+        selectionLimit: multiple ? 10 : 1,
+      } : {}),
+    };
+    const result = source === 'camera'
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
     if (result.canceled) return null;
     const assets = result.assets ?? [];
     return { assets };
   } catch {
     return {
       assets: [],
-      error: 'Không mở được trình chọn ảnh. Hãy kiểm tra quyền truy cập rồi thử lại.',
+      error: source === 'camera'
+        ? 'Không mở được camera. Hãy kiểm tra quyền truy cập rồi thử lại.'
+        : 'Không mở được trình chọn ảnh. Hãy kiểm tra quyền truy cập rồi thử lại.',
     };
   }
-}
-
-function displaySize(bytes?: number | null): string {
-  if (bytes === undefined || bytes === null || !Number.isFinite(bytes)) {
-    return 'Kích thước chưa được thiết bị cung cấp; máy chủ sẽ kiểm tra giới hạn 5 MB.';
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 async function loadRecordImages(
@@ -136,7 +144,7 @@ async function loadRecordImages(
   const uniqueImages = new Map<string, ImageAttachment>();
   for (const result of loaded) {
     for (const image of result.images) {
-      if (result.userId !== patientId && String(image.medical_record_id) !== String(recordId)) continue;
+      if (String(image.medical_record_id) !== String(recordId)) continue;
       uniqueImages.set(String(image.id), image);
     }
   }
@@ -148,18 +156,6 @@ async function loadRecordImages(
   };
 }
 
-function FilePreview({ asset }: { asset: SelectedImage }) {
-  return (
-    <View style={styles.filePreview}>
-      <Image accessibilityLabel={`Ảnh xem trước ${imageName(asset)}`} source={{ uri: asset.uri }} style={styles.previewImage} />
-      <View style={styles.fileDetails}>
-        <Text numberOfLines={2} style={styles.fileName}>{imageName(asset)}</Text>
-        <Text style={styles.meta}>{asset.mimeType ?? 'Không rõ định dạng'} · {displaySize(asset.fileSize)}</Text>
-      </View>
-    </View>
-  );
-}
-
 export function RecordImageLibrary({
   session,
   patientId,
@@ -167,6 +163,7 @@ export function RecordImageLibrary({
   refreshToken,
   canUpload,
   canDelete,
+  compact = false,
   onChanged,
 }: {
   session: Session;
@@ -175,6 +172,7 @@ export function RecordImageLibrary({
   refreshToken: number;
   canUpload: boolean;
   canDelete: boolean;
+  compact?: boolean;
   onChanged: () => void;
 }) {
   const [images, setImages] = useState<ImageAttachment[]>([]);
@@ -217,19 +215,15 @@ export function RecordImageLibrary({
     return () => { active = false; };
   }, [session, patientId, recordId, canUpload, refreshToken]);
 
-  async function pickImages() {
-    setUploadError(null);
-    setMessage(null);
-    const result = await chooseImages(true);
-    if (!result) return;
-    if (result.error) {
-      setSelectionError(result.error);
-      setSelected([]);
-      return;
-    }
-    const validation = validateImageSelection(result.assets.map(imageMetadata), 10);
-    setSelected(result.assets);
-    setSelectionError(validation);
+  async function pickImages(source:'camera'|'library') {
+    setUploadError(null);setMessage(null);
+    const result=await chooseImages(true,source);
+    if(!result)return;
+    if(result.error){setUploadError(result.error);return}
+    const combined=Array.from(new Map([...selected,...result.assets].map(a=>[a.uri,a])).values());
+    const validation=validateImageSelection(combined.map(imageMetadata),10);
+    if(validation){setUploadError(validation);return}
+    setSelectionError(null);setSelected(combined);
   }
 
   async function uploadSelected() {
@@ -239,6 +233,7 @@ export function RecordImageLibrary({
     setMessage(null);
     try {
       const form = new FormData();
+      form.append('medical_record_id', String(recordId));
       for (const asset of selected) await appendImage(form, 'images', asset);
       const result = await imageAttachmentsApi.uploadMultiple(session, form);
       setMessage(`Máy chủ xác nhận đã tải lên ${result.total ?? result.images.length} ảnh.`);
@@ -253,8 +248,15 @@ export function RecordImageLibrary({
     }
   }
 
-  async function deleteImage(id: string | number) {
-    if (!canDelete || deletingId) return;
+  function canDeleteImage(image: ImageAttachment) {
+    return canDelete &&
+      (getDemoRole(session.user) === 'admin' || Number(image.user_id) === session.user.user_id) &&
+      canAccess(session, 'DELETE', `/image-attachments/${image.id}`);
+  }
+
+  async function deleteImage(image: ImageAttachment) {
+    if (!canDeleteImage(image) || deletingId) return;
+    const { id } = image;
     const value = String(id);
     setDeletingId(value);
     setUploadError(null);
@@ -273,9 +275,13 @@ export function RecordImageLibrary({
   }
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>Thư viện ảnh bệnh án</Text>
-      <Text style={styles.meta}>Ảnh của bệnh nhân và ảnh do người đang đăng nhập tải lên cho bệnh án này, theo quyền máy chủ. Ảnh đã tải lên chưa chắc đã được gắn vào câu trả lời.</Text>
+    <View style={[styles.card, compact && styles.compactCard]}>
+      <Text style={styles.title}>{compact ? 'Ảnh tổn thương' : 'Thư viện ảnh bệnh án'}</Text>
+      {compact ? (
+        <Text style={styles.meta}>Thêm ảnh để theo dõi tổn thương.</Text>
+      ) : (
+        <Text style={styles.meta}>Ảnh của bệnh nhân và ảnh do người đang đăng nhập tải lên cho bệnh án này, theo quyền máy chủ. Ảnh đã tải lên chưa chắc đã được gắn vào câu trả lời.</Text>
+      )}
       {loading ? <ActivityIndicator color={appColors.primary} style={styles.loading} /> : null}
       {loadError ? (
         <View accessibilityLiveRegion="polite">
@@ -283,29 +289,41 @@ export function RecordImageLibrary({
           <TextButton label="Thử tải lại" onPress={() => void loadImages()} />
         </View>
       ) : null}
-      {!loading && !loadError && images.length === 0 ? (
+      {!compact && !loading && !loadError && images.length === 0 ? (
         <View style={styles.emptyGallery}>
           <Text style={styles.emptyTitle}>Chưa có ảnh trong bệnh án</Text>
           <Text style={styles.meta}>Ảnh đã tải lên sẽ xuất hiện tại đây để bạn xem lại.</Text>
         </View>
       ) : null}
-      {images.map((image) => (
+      {compact ? (
+        <View style={styles.galleryGrid}>
+          {images.map((image) => (
+            <View key={String(image.id)} style={styles.galleryTile}>
+              {image.file_url ? (
+                <ImageThumbnail label={image.file_name ?? 'Ảnh tổn thương'} uri={image.file_url}/>
+              ) : (
+                <Text style={styles.tileEmptyText}>Ảnh</Text>
+              )}
+            </View>
+          ))}
+        </View>
+      ) : images.map((image) => (
         <View key={String(image.id)} style={styles.galleryItem}>
           {image.file_url ? (
-            <Image accessibilityLabel={image.file_name ?? 'Ảnh đính kèm'} source={{ uri: image.file_url }} style={styles.galleryImage} />
+            <ImageThumbnail label={image.file_name ?? 'Ảnh đính kèm'} uri={image.file_url}/>
           ) : <View style={styles.missingPreview}><Text style={styles.meta}>Không có URL ảnh</Text></View>}
           <View style={styles.fileDetails}>
             <Text numberOfLines={2} style={styles.fileName}>{image.file_name ?? `Ảnh #${image.id}`}</Text>
             <Text style={styles.meta}>
               {image.file_type ?? 'Không rõ định dạng'}{image.question_id ? ` · Câu hỏi ${image.question_id}` : ''}
             </Text>
-            {canDelete && canAccess(session,'DELETE',`/image-attachments/${image.id}`) ? (
+            {canDeleteImage(image) ? (
               deleteConfirmId === String(image.id) ? (
                 <View style={styles.inlineActions}>
                   <TextButton
                     disabled={deletingId === String(image.id)}
                     label={deletingId === String(image.id) ? 'Đang xóa…' : 'Xác nhận xóa'}
-                    onPress={() => void deleteImage(image.id)}
+                    onPress={() => void deleteImage(image)}
                   />
                   <TextButton label="Hủy" onPress={() => setDeleteConfirmId(null)} />
                 </View>
@@ -319,8 +337,10 @@ export function RecordImageLibrary({
       {canUpload ? (
         <>
           <Text style={styles.meta}>Chọn tối đa 10 ảnh JPG, JPEG, PNG hoặc WebP; mỗi ảnh tối đa 5 MB.</Text>
-          <Button disabled={uploading} label="Chọn ảnh" onPress={() => void pickImages()} />
-          {selected.map((asset) => <FilePreview key={`${asset.uri}-${asset.fileName}`} asset={asset} />)}
+          <View style={styles.galleryGrid}>
+            {selected.map(asset=><ImageThumbnail key={asset.uri} uri={asset.uri} label={imageName(asset)} remove={uploading?undefined:()=>setSelected(current=>current.filter(a=>a!==asset))}/>)}
+            {selected.length<10 && <ImageUploader busy={uploading} onPick={pickImages} label="Thêm ảnh tổn thương"/>}
+          </View>
           {selectionError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{selectionError}</Text> : null}
           {selected.length > 0 && !selectionError ? (
             <Button disabled={uploading} label={uploading ? 'Đang tải ảnh…' : `Tải lên ${selected.length} ảnh`} onPress={() => void uploadSelected()} />
@@ -337,7 +357,7 @@ export function QuestionImageWorkflow({
   session,
   recordId,
   question,
-  answer,
+  answer:storedAnswer,
   optionValue,
   canEdit,
   refreshToken,
@@ -354,7 +374,7 @@ export function QuestionImageWorkflow({
 }) {
   const [linkedImages, setLinkedImages] = useState<AnswerImage[]>([]);
   const [createdAnswer, setCreatedAnswer] = useState<MedicalRecordAnswer | undefined>();
-  answer = answer ?? createdAnswer;
+  const answer = storedAnswer ?? createdAnswer;
   const [loading, setLoading] = useState(!!answer);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<SelectedImage | null>(null);
@@ -410,11 +430,11 @@ export function QuestionImageWorkflow({
     return () => { active = false; };
   }, [answer, session, refreshToken]);
 
-  async function pickImage() {
+  async function pickImage(source:'camera'|'library') {
     setSelectionError(null);
     setOperationError(null);
     setMessage(null);
-    const result = await chooseImages(false);
+    const result = await chooseImages(false,source);
     if (!result) return;
     if (result.error) {
       setSelectionError(result.error);
@@ -428,20 +448,24 @@ export function QuestionImageWorkflow({
   }
 
   async function uploadAndLink() {
-    if (!canEdit || working || !selected || selectionError) return;
+    if (!canEdit || working || (!selected && !pendingAttachment) || selectionError) return;
     setWorking(true);
     setOperationError(null);
     setMessage(null);
     try {
+      let attachment=pendingAttachment;
+      if(!attachment && selected){
       const form = new FormData();
       await appendImage(form, 'file', selected);
       form.append('medical_record_id', String(recordId));
       form.append('question_id', question.question_id);
       form.append('media_type', 'image');
-      const attachment = await imageAttachmentsApi.uploadOne(session, form);
+      attachment = await imageAttachmentsApi.uploadOne(session, form);
       setPendingAttachment(attachment);
       setSelected(null);
       onChanged();
+      }
+      if(!attachment)return;
       let currentAnswer = answer;
       if (!currentAnswer && question.type_question === 'image') {
         await medicalRecordsApi.saveAnswers(session, recordId, [{ question_id: question.question_id, answer_value: [] }]);
@@ -527,7 +551,7 @@ export function QuestionImageWorkflow({
       {linkedImages.map((linked) => (
         <View key={String(linked.id)} style={styles.linkedImage}>
           {linked.attachment?.file_url ? (
-            <Image accessibilityLabel={linked.attachment.file_name ?? 'Ảnh câu trả lời'} source={{ uri: linked.attachment.file_url }} style={styles.previewImage} />
+            <ImageThumbnail label={linked.attachment.file_name ?? 'Ảnh câu trả lời'} uri={linked.attachment.file_url}/>
           ) : <View style={styles.missingPreview}><Text style={styles.meta}>Không có URL ảnh</Text></View>}
           <View style={styles.fileDetails}>
             <Text style={styles.fileName}>{linked.attachment?.file_name ?? `Ảnh liên kết #${linked.id}`}</Text>
@@ -559,17 +583,16 @@ export function QuestionImageWorkflow({
               <Text style={styles.meta}>
                 Ảnh #{pendingAttachment.id} đã tải lên{pendingAttachment.file_name ? ` (${pendingAttachment.file_name})` : ''}, hiện chưa liên kết.
               </Text>
-              {answer ? (
+              {answer || question.type_question==='image' ? (
                 <Button
                   disabled={working}
                   label={working ? 'Đang gắn…' : 'Gắn ảnh đã tải lên'}
-                  onPress={() => void linkAttachment(pendingAttachment, answer.id)}
+                  onPress={() => void uploadAndLink()}
                 />
               ) : null}
             </View>
           ) : null}
-          <Button disabled={working} label="Chọn ảnh cho câu trả lời" onPress={() => void pickImage()} />
-          {selected ? <FilePreview asset={selected} /> : null}
+          {selected?<ImageThumbnail uri={selected.uri} label={imageName(selected)} remove={working?undefined:()=>{setSelected(null);setSelectionError(null)}}/>:!pendingAttachment && <ImageUploader busy={working} onPick={pickImage} label="Thêm ảnh cho câu trả lời"/>}
           {selectionError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{selectionError}</Text> : null}
           {selected && !selectionError ? (
             <Button
@@ -624,28 +647,39 @@ function TextButton({
 
 const styles = StyleSheet.create({
   card: { marginTop: 18, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: appColors.border, backgroundColor: appColors.surface, gap: 14 },
-  title: { color: appColors.ink, fontSize: 19, fontWeight: '800' },
-  subtitle: { color: appColors.ink, fontSize: 16, fontWeight: '800' },
+  compactCard: { padding: 16, gap: 10 },
+  title: { color: appColors.ink, fontSize: 19, fontWeight: '600' },
+  subtitle: { color: appColors.ink, fontSize: 16, fontWeight: '600' },
   meta: { color: appColors.muted, fontSize: 14, lineHeight: 21 },
   emptyGallery: { padding: 18, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: appColors.border, backgroundColor: appColors.canvas, gap: 6 },
-  emptyTitle: { color: appColors.ink, fontSize: 15, fontWeight: '700' },
+  emptyTitle: { color: appColors.ink, fontSize: 15, fontWeight: '600' },
   loading: { marginVertical: 8 },
   galleryItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: appColors.border },
   galleryImage: { width: 82, height: 82, borderRadius: 12, backgroundColor: appColors.canvas },
+  galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  galleryTile: { width: '30%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: appColors.canvas },
+  tileImage: { width: '100%', height: '100%' },
+  tileEmptyText: { color: appColors.muted, fontSize: 12 },
+  addTile: { width: '30%', aspectRatio: 1, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: appColors.primary, alignItems: 'center', justifyContent: 'center', backgroundColor: appColors.primarySoft },
+  addIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  addIconHorizontal: { position: 'absolute', width: 24, height: 2.5, borderRadius: 2, backgroundColor: appColors.primaryDark },
+  addIconVertical: { position: 'absolute', width: 2.5, height: 24, borderRadius: 2, backgroundColor: appColors.primaryDark },
+  pendingBadge: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingVertical: 3, backgroundColor: '#173F46CC', alignItems: 'center' },
+  pendingBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   previewImage: { width: 88, height: 88, borderRadius: 12, backgroundColor: appColors.canvas },
   missingPreview: { width: 88, height: 76, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: appColors.canvas },
   filePreview: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: appColors.border, borderRadius: 12, backgroundColor: appColors.canvas },
   fileDetails: { flex: 1, gap: 4 },
-  fileName: { color: appColors.ink, fontSize: 15, lineHeight: 22, fontWeight: '700' },
+  fileName: { color: appColors.ink, fontSize: 15, lineHeight: 22, fontWeight: '600' },
   imageWorkflow: { marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: appColors.canvas, gap: 9 },
   linkedImage: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: appColors.border },
   pendingCard: { padding: 10, borderRadius: 10, borderWidth: 1, borderColor: appColors.border },
   button: { minHeight: 52, justifyContent: 'center', alignItems: 'center', marginTop: 4, paddingHorizontal: 16, borderRadius: 13, backgroundColor: appColors.primary },
-  buttonText: { color: appColors.surface, fontSize: 15, fontWeight: '800' },
-  textButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 5 },
-  link: { color: appColors.primaryDark, fontSize: 14, fontWeight: '700' },
+  buttonText: { color: appColors.surface, fontSize: 15, fontWeight: '600' },
+  textButton: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 5 },
+  link: { color: appColors.primaryDark, fontSize: 14, fontWeight: '600' },
   inlineActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  error: { color: '#A62F3D', fontSize: 12, lineHeight: 18 },
-  success: { color: '#117447', fontSize: 12, fontWeight: '700', lineHeight: 18 },
+  error: { color: '#B91C1C', fontSize: 12, lineHeight: 18 },
+  success: { color: '#117447', fontSize: 12, fontWeight: '600', lineHeight: 18 },
   disabled: { opacity: 0.45 },
 });

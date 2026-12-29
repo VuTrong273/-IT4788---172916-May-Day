@@ -48,6 +48,12 @@ export type ApiEnvelope<T> = {
   data: T;
 };
 
+// Routes marked @SelfAccess on the server need a valid session, not an RBAC grant,
+// so they never appear in the access snapshot.
+function isSelfAccessRoute(url = ''): boolean {
+  return url === '/auth/access' || url === '/profile/avatar' || /^\/notifications(\/|$)/.test(url);
+}
+
 function operationFor(config?: AxiosRequestConfig): string {
   const method = (config?.method ?? 'GET').toUpperCase();
   const path = (config?.url ?? '/').split('?')[0] || '/';
@@ -68,7 +74,13 @@ function responseCode(value: unknown): string | null {
 
 function responseMessage(value: unknown): string | null {
   if (!value || typeof value !== 'object') return null;
-  return safeText((value as { message?: unknown }).message);
+  const message = safeText((value as { message?: unknown }).message);
+  if (responseCode(value) === '3105') {
+    return message === 'Doctor is not assigned to this patient'
+      ? 'Bạn chưa được phân công phụ trách bệnh nhân này.'
+      : 'Bạn chưa được phân công phụ trách bệnh án này.';
+  }
+  return message;
 }
 
 /**
@@ -185,7 +197,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const operation = operationFor(config);
   const access = accessToken ? knownAccess(accessToken) : undefined;
-  if (access && config.url !== '/auth/access' && config.url !== '/profile/avatar' && !hasEndpoint(access.endpoints, config.method ?? 'GET', config.url ?? '/', access.routes)) {
+  if (access && !isSelfAccessRoute(config.url) && !hasEndpoint(access.endpoints, config.method ?? 'GET', config.url ?? '/', access.routes)) {
     throw new ApiRequestError({ kind:'api', operation, status:403, apiCode:'3101', message:'Bạn chưa được cấp quyền thực hiện thao tác này.' });
   }
   if (apiConfigurationProblem) {

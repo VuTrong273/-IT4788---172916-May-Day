@@ -68,7 +68,7 @@ export default function AcuteAdviceScreen() {
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.push({ pathname: '/signup', params: { intake: config.duration } })
+          router.push({ pathname: '/identify', params: { intake: config.duration } })
         }
         style={s.link}
       >

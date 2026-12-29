@@ -1,3 +1,4 @@
+import { vietnamDate } from '@/features/records/history-date';
 import {
   apiRequest,
   requireApiCode,
@@ -33,7 +34,7 @@ export type LesionEpisodeInput = {
   description: string | null;
 };
 
-export type LesionEpisodeUpdate = Omit<LesionEpisodeInput, 'medical_record_id'>;
+export type LesionEpisodeUpdate = Omit<LesionEpisodeInput, 'medical_record_id'|'occurred_at'> & {occurred_at?:string|null};
 
 async function request<T>(
   session: Session,
@@ -103,8 +104,12 @@ export const lesionEpisodesApi = {
 export function validateLesionEpisodeInput(input: LesionEpisodeInput): string | null {
   if (!/^\d+$/.test(input.medical_record_id)) return 'Chọn một bệnh án hợp lệ.';
   if (!input.name.trim()) return 'Vui lòng nhập tên đợt tổn thương.';
+  if (input.occurred_at && Date.parse(input.occurred_at) > Date.now()) return "Thời gian ghi nhận không được nằm trong tương lai.";
   if (input.occurred_at && Number.isNaN(Date.parse(input.occurred_at))) {
     return 'Thời điểm xuất hiện không hợp lệ.';
+  }
+  if (input.occurred_at && vietnamDate(new Date(input.occurred_at)) > vietnamDate()) {
+    return 'Ngày xuất hiện tổn thương không được sau hôm nay.';
   }
   if (
     input.medication_taken_ago !== null &&

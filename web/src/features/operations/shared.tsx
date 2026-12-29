@@ -67,10 +67,23 @@ export function Tabs({
 }) {
   return (
     <div className="ops-tabs" role="tablist" aria-label={name}>
-      {items.map((item) => (
+      {items.map((item, index) => (
         <button
           type="button"
           role="tab"
+          tabIndex={value === item.value ? 0 : -1}
+          onKeyDown={event => {
+            const next = {
+              ArrowRight: (index + 1) % items.length,
+              ArrowLeft: (index + items.length - 1) % items.length,
+              Home: 0,
+              End: items.length - 1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+            onChange(items[next].value);
+          }}
           aria-selected={value === item.value}
           className={
             value === item.value ? "ops-tab ops-tab--active" : "ops-tab"
@@ -276,9 +289,19 @@ export function Editor({
   const [values, setValues] = useState(() => initialValues(fields, row));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [review, setReview] = useState(false);
+  const sensitive = fields.filter(field =>
+    row && ["is_active", "role_id"].includes(field.name) &&
+    values[field.name] !== String(row[field.name] ?? "")
+  );
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (sensitive.length && !review) {
+      setReview(true);
+      return;
+    }
+    setReview(false);
     setBusy(true);
     setError("");
     try {
@@ -294,7 +317,7 @@ export function Editor({
   return (
     <Modal title={title} onClose={onClose} busy={busy}>
       <form onSubmit={(e) => void submit(e)} className="ops-form">
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy || review}>
           <Fields
             fields={fields}
             values={values}
@@ -303,18 +326,25 @@ export function Editor({
           />
           {children?.(values, setValues)}
         </fieldset>
+        {review && row && <div className="confirm-box" role="alert">
+          <strong>Xác nhận cập nhật {label(row.full_name ?? row.name ?? rowId(row))}</strong>
+          {sensitive.map(field => {
+            const display = (id: string) => field.choices?.find(item => item.value === id)?.label ?? id;
+            return <p key={field.name}>{field.label} · {display(String(row[field.name]))} → {display(values[field.name])}</p>;
+          })}
+        </div>}
         <Alert>{error}</Alert>
         <div className="ops-form-actions">
           <Button
             variant="secondary"
             type="button"
-            onClick={onClose}
+            onClick={review ? () => setReview(false) : onClose}
             disabled={busy}
           >
-            Hủy
+            {review ? "Quay lại" : "Hủy"}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? "Đang lưu…" : "Lưu thay đổi"}
+            {busy ? "Đang lưu…" : review ? "Xác nhận thay đổi" : "Lưu thay đổi"}
           </Button>
         </div>
       </form>
@@ -326,10 +356,12 @@ export function Confirm({
   description,
   onConfirm,
   onClose,
+  closeAfterConfirm = true,
 }: {
   title: string;
   description: string;
   onConfirm: () => Promise<void>;
+  closeAfterConfirm?: boolean;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -351,7 +383,7 @@ export function Confirm({
               setError("");
               try {
                 await onConfirm();
-                onClose();
+                if (closeAfterConfirm) onClose();
               } catch (e) {
                 setError(message(e));
               } finally {
@@ -390,6 +422,7 @@ export function ResourcePanel({
   createLabel = "Thêm mới",
   titleIcon,
   emptyMessage,
+  renderCard,
   toolbar,
 }: {
   title: string;
@@ -410,6 +443,7 @@ export function ResourcePanel({
   createLabel?: string;
   titleIcon?: ReactNode;
   emptyMessage?: ReactNode;
+  renderCard?: (row: Row) => ReactNode;
   toolbar?: ReactNode;
 }) {
   const api = useApi();
@@ -468,6 +502,39 @@ export function ResourcePanel({
   const allowed = (flag: boolean | ((row: Row) => boolean), row: Row) =>
     typeof flag === "function" ? flag(row) : flag;
   if (!readable) return null;
+  const rowActions = (row: Row) => (
+    <div className="ops-actions">
+      {actions?.(row, reload)}
+      {allowed(canEdit, row) &&
+      can("PUT", `${path}/${rowId(row)}`) ? (
+        <Button
+          variant="quiet"
+          size="small"
+          icon={<Icon name="edit" size={14} />}
+          onClick={() => {
+            setNotice("");
+            setEditor(row);
+          }}
+        >
+          Sửa
+        </Button>
+      ) : null}
+      {allowed(canDelete, row) &&
+      can("DELETE", `${path}/${rowId(row)}`) ? (
+        <Button
+          variant="danger"
+          size="small"
+          icon={<Icon name="trash" size={14} />}
+          onClick={() => {
+            setNotice("");
+            setDeleting(row);
+          }}
+        >
+          Xóa
+        </Button>
+      ) : null}
+    </div>
+  );
   return (
     <>
       <Panel
@@ -519,7 +586,8 @@ export function ResourcePanel({
           </div>
         ) : loading ? (
           <div className="ops-state" role="status">
-            Đang tải dữ liệu…
+            <span className="sr-only">Đang tải dữ liệu…</span>
+            <div className="table-loading" aria-hidden="true"><span /><span /><span /></div>
           </div>
         ) : !result?.data.length ? (
           <div className="ops-state">
@@ -529,6 +597,15 @@ export function ResourcePanel({
                 {canCreate ? "Chọn “Thêm mới” để bắt đầu." : ""}
               </>
             )}
+          </div>
+        ) : renderCard ? (
+          <div className="resource-cards">
+            {result.data.map(row => (
+              <article key={rowId(row)}>
+                {renderCard(row)}
+                {rowActions(row)}
+              </article>
+            ))}
           </div>
         ) : (
           <DataTable
@@ -543,39 +620,7 @@ export function ResourcePanel({
               {
                 key: "actions",
                 header: "THAO TÁC",
-                render: (row) => (
-                  <div className="ops-actions">
-                    {actions?.(row, reload)}
-                    {allowed(canEdit, row) &&
-                    can("PUT", `${path}/${rowId(row)}`) ? (
-                      <Button
-                        variant="quiet"
-                        size="small"
-                        icon={<Icon name="edit" size={14} />}
-                        onClick={() => {
-                          setNotice("");
-                          setEditor(row);
-                        }}
-                      >
-                        Sửa
-                      </Button>
-                    ) : null}
-                    {allowed(canDelete, row) &&
-                    can("DELETE", `${path}/${rowId(row)}`) ? (
-                      <Button
-                        variant="danger"
-                        size="small"
-                        icon={<Icon name="trash" size={14} />}
-                        onClick={() => {
-                          setNotice("");
-                          setDeleting(row);
-                        }}
-                      >
-                        Xóa
-                      </Button>
-                    ) : null}
-                  </div>
-                ),
+                render: rowActions,
               },
             ]}
           />

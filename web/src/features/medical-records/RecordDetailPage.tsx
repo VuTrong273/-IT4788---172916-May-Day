@@ -42,13 +42,13 @@ export function RecordDetailPage() {
   const [activeSection, setActiveSection] = useState("overview");
   const role = session ? roleFromId(session.user) : null;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
     if (!session || !Number.isSafeInteger(id) || id < 1) {
       setError("Mã bệnh án không hợp lệ.");
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!background) setLoading(true);
     setError("");
     try {
       const detail = await getMedicalRecord(session, id, can('GET', `/medical_records/${id}/summary`));
@@ -122,7 +122,7 @@ export function RecordDetailPage() {
         </div>
       ) : null}
       {loading ? (
-        <div className="detail-skeleton">
+        <div className="detail-skeleton" role="status" aria-label="Đang tải bệnh án">
           <span />
           <span />
           <span />
@@ -131,15 +131,35 @@ export function RecordDetailPage() {
         <>
         <section className="record-identity" aria-label="Thông tin bệnh nhân">
           <div className="record-identity__patient">
+            <span className="identity-icon"><Icon name="patient" size={25} /></span>
             <div className="record-identity__copy">
               <h1>Bệnh án #{record.medical_record_id}</h1>
               <span className="record-identity__name">{summary?.patient_name || `Bệnh nhân #${record.patient_id}`}</span>
-              <span className="record-identity__patient-id">BN #{record.patient_id}</span>
+              {summary?.patient_name && <span className="record-identity__patient-id">BN #{record.patient_id}</span>}
             </div>
           </div>
           <div className="record-identity__meta">
             <StatusBadge status={record.status} />
-            <span><Icon name="user" size={14} />{record.assigned_doctor_id ? `Bác sĩ phụ trách · #${record.assigned_doctor_id}` : "Chưa phân công bác sĩ"}</span>
+            <span className="record-identity__assignee"><Icon name="user" size={14} />{record.assigned_doctor_id ? `Bác sĩ phụ trách · #${record.assigned_doctor_id}` : "Chưa phân công bác sĩ"}</span>
+            {canAccept ? (
+              <div className="record-accept">
+                {confirm ? (
+                  <>
+                    <span>Xác nhận tiếp nhận bệnh án #{id}?</span>
+                    <Button size="small" onClick={() => void accept()} disabled={saving}>
+                      {saving ? "Đang xử lý…" : "Xác nhận"}
+                    </Button>
+                    <Button size="small" variant="quiet" onClick={() => setConfirm(false)} disabled={saving}>
+                      Hủy
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="small" onClick={() => setConfirm(true)}>
+                    Tiếp nhận bệnh án
+                  </Button>
+                )}
+              </div>
+            ) : null}
           </div>
         </section>
         <div className="detail-grid">
@@ -171,7 +191,7 @@ export function RecordDetailPage() {
               ))}
             </div>
             <div id="record-section-overview" role="tabpanel" aria-labelledby="record-tab-overview" hidden={selectedSection !== "overview"} className="record-section">
-            <Panel title="Thông tin hồ sơ" className="detail-panel">
+            <Panel title={<><Icon name="clipboard" size={19} /> Thông tin hồ sơ</>} className="detail-panel">
               <div className="detail-fields">
                 <div>
                   <span className="detail-label">Mã bệnh án</span>
@@ -203,7 +223,7 @@ export function RecordDetailPage() {
                 </div>
               </div>
             </Panel>
-            <Panel title="Lời dặn và ghi chú" className="detail-panel">
+            <Panel title={<><Icon name="edit" size={19} /> Lời dặn và ghi chú</>} className="detail-panel">
               {record.instructions ? (
                 <p className="record-instructions">{record.instructions}</p>
               ) : (
@@ -231,7 +251,7 @@ export function RecordDetailPage() {
                   can('PUT', `/medical_records/${id}`) && role === "doctor" &&
                   record.assigned_doctor_id === session?.user.user_id
                 }
-                onChanged={load}
+                onChanged={() => load(true)}
               />
               </div>
             ) : null}
@@ -285,7 +305,7 @@ export function RecordDetailPage() {
                 )}
               </Panel>
             ) : null}
-            <Panel title="Tiến trình hồ sơ" className="status-panel">
+            <Panel title={<><Icon name="activity" size={19} /> Tiến trình hồ sơ</>} className="status-panel">
               <p>
                 {record.status === "pending"
                   ? "Hồ sơ đang chờ bác sĩ tiếp nhận."
@@ -299,38 +319,6 @@ export function RecordDetailPage() {
                 <li className={record.completed_at ? "is-done" : ""}><span><Icon name={record.completed_at ? "check" : "clock"} size={12} /></span><div><strong>Hoàn tất khám</strong><small>{record.completed_at ? formatDate(record.completed_at) : "Chờ hoàn tất phiếu khám"}</small></div></li>
               </ol>
             </Panel>
-            {canAccept ? (
-              <Panel title="Hành động" className="accept-panel">
-                <p>
-                  Tiếp nhận hồ sơ sẽ giao bệnh án này cho bạn và chuyển trạng
-                  thái sang đang khám.
-                </p>
-                {confirm ? (
-                  <div className="confirm-box">
-                    <strong>Xác nhận tiếp nhận hồ sơ #{id}?</strong>
-                    <div>
-                      <Button onClick={() => void accept()} disabled={saving}>
-                        {saving ? "Đang xử lý…" : "Xác nhận"}
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        onClick={() => setConfirm(false)}
-                        disabled={saving}
-                      >
-                        Hủy
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    icon={<Icon name="check" size={17} />}
-                    onClick={() => setConfirm(true)}
-                  >
-                    Tiếp nhận bệnh án
-                  </Button>
-                )}
-              </Panel>
-            ) : null}
           </aside>
         </div>
         </>
